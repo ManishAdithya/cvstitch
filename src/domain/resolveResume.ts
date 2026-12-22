@@ -1,0 +1,119 @@
+import { displayUrl, mailHref, safeHref } from "./links";
+import { dateRange, getProfile, joinText } from "./queries";
+import type { AppState, Id, ListItem, ListKind, SectionKind, Version } from "./types";
+
+export interface TextLink {
+  text: string;
+  href?: string;
+}
+export interface ResumeEntry {
+  id: Id;
+  title: string;
+  aside: string;
+  link?: TextLink;
+  detail?: string;
+  bullets: { id: Id; text: string }[];
+}
+export interface ResumeSection {
+  kind: SectionKind;
+  title: string;
+  text?: string;
+  entries: ResumeEntry[];
+  /** Skills, grouped by their label. */
+  groups: { label: string; items: string[] }[];
+}
+/** Plain, fully resolved content. The template, and later a .tex export or keyword matching, reads only this. */
+export interface ResumeDocument {
+  name: string;
+  contact: TextLink[];
+  sections: ResumeSection[];
+}
+
+export const SECTION_TITLES: Record<SectionKind, string> = {
+  summary: "Summary",
+  experience: "Experience",
+  project: "Projects",
+  skill: "Skills",
+  education: "Education",
+  certification: "Certifications",
+};
+
+export function bulletText(state: AppState, version: Version, bulletId: Id): string {
+  const bullet = state.items[bulletId];
+  if (bullet?.kind !== "bullet") return "";
+  return version.overrides[bulletId] ?? bullet.text;
+}
+
+function included(state: AppState, version: Version, kind: ListKind): ListItem[] {
+  return version.lists[kind].flatMap((id) => {
+    const item = state.items[id];
+    return item && !item.deletedAt && item.kind === kind ? [item as ListItem] : [];
+  });
+}
+
+function resolveBullets(state: AppState, version: Version, parentId: Id) {
+  return (version.bullets[parentId] ?? []).flatMap((id) => {
+    const text = state.items[id]?.deletedAt ? "" : bulletText(state, version, id).trim();
+    return text ? [{ id, text }] : [];
+  });
+}
+
+function toEntry(state: AppState, version: Version, item: ListItem): ResumeEntry | undefined {
+  const link = (url: string): TextLink | undefined => (url.trim() ? { text: displayUrl(url), href: safeHref(url) } : undefined);
+  const make = (title: string, aside: string, extra: Partial<ResumeEntry> = {}): ResumeEntry => ({ id: item.id, title, aside, bullets: [], ...extra });
+  let entry: ResumeEntry;
+  switch (item.kind) {
+    case "experience":
+      entry = make(joinText([item.organisation, item.role], ", "), dateRange(item), { bullets: resolveBullets(state, version, item.id) });
+      break;
+    case "project":
+      entry = make(item.name, item.tech, { link: link(item.url), bullets: resolveBullets(state, version, item.id) });
+      break;
+    case "education":
+      entry = make(joinText([item.qualification, item.institution], ", "), dateRange(item), { detail: item.detail.trim() || undefined });
+      break;
+    case "certification":
+      entry = make(joinText([item.name, item.issuer], ", "), item.year, { link: link(item.url) });
+      break;
+    case "skill":
+      return undefined;
+  }
+  return entry.title.trim() || entry.aside.trim() || entry.bullets.length ? entry : undefined;
+}
+
+export function resolveResume(state: AppState, version: Version): ResumeDocument {
+  const profile = getProfile(state.items);
+  const contact: TextLink[] = [];
+  if (profile) {
+    for (const text of [profile.headline, profile.location, profile.phone]) if (text.trim()) contact.push({ text: text.trim() });
+    if (profile.email.trim()) contact.push({ text: profile.email.trim(), href: mailHref(profile.email) });
+    for (const link of profile.links) {
+      const text = link.label.trim() || displayUrl(link.url);
+      if (text) contact.push({ text, href: safeHref(link.url) });
+    }
+  }
+  const sections: ResumeSection[] = [];
+  for (const kind of version.sectionOrder) {
+    const section: ResumeSection = { kind, title: SECTION_TITLES[kind], entries: [], groups: [] };
+    if (kind === "summary") {
+      section.text = version.showSummary ? profile?.summary.trim() : "";
+      if (section.text) sections.push(section);
+      continue;
+    }
+    const items = included(state, version, kind);
+    if (kind === "skill") {
+      const groups = new Map<string, string[]>();
+      for (const item of items) {
+        if (item.kind !== "skill" || !item.name.trim()) continue;
+        const label = item.group.trim();
+        groups.set(label, [...(groups.get(label) ?? []), item.name.trim()]);
+      }
+      section.groups = [...groups].map(([label, names]) => ({ label, items: names }));
+      if (section.groups.length) sections.push(section);
+      continue;
+    }
+    section.entries = items.flatMap((item) => toEntry(state, version, item) ?? []);
+    if (section.entries.length) sections.push(section);
+  }
+  return { name: profile?.name.trim() ?? "", contact, sections };
+}

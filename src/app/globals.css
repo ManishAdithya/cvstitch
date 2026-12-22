@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #111111;
+  --color-paper: #ffffff;
+  --color-night: #151515;
+  --color-mute: #5c5c5c;
+  --color-fog: #b9b9b7;
+  --color-line: #dcdcda;
+  --color-edge: #3a3a3a;
+  --color-alert: #a8231c;
+  --font-display: var(--font-bodoni), "Bodoni MT", Didot, serif;
+  --font-sans: var(--font-hanken), "Segoe UI", sans-serif;
+  --breakpoint-split: 64rem;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  button,
+  summary,
+  label[for],
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #707070;
+    opacity: 1;
+  }
+  textarea {
+    field-sizing: content;
+    resize: none;
+  }
+  dialog {
+    margin: auto;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+
+@layer components {
+  /* Bodoni's thinnest strokes disappear on screen at large optical sizes, so the size axis is pinned. */
+  .display {
+    font-family: var(--font-display);
+    font-optical-sizing: none;
+    font-variation-settings: "opsz" 20;
+    font-weight: 560;
+    letter-spacing: -0.045em;
+    line-height: 1.02;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .display-small {
+    font-family: var(--font-display);
+    font-optical-sizing: none;
+    font-variation-settings: "opsz" 11;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .check {
+    appearance: none;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid #707070;
+    background: center / 14px no-repeat;
+  }
+  .check:hover {
+    border-color: currentColor;
+  }
+  .check:checked {
+    border-color: var(--color-ink);
+    background-color: var(--color-ink);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4l3 3 6-6.6' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E");
+  }
+  .link {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+  }
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  .check {
+    appearance: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

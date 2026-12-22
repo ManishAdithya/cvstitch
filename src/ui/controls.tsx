@@ -1,0 +1,121 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { Direction } from "@/domain/actions";
+import { announce, focusLater } from "./focus";
+import { ArrowDown, ArrowUp } from "./icons";
+
+const BASE = "inline-flex min-h-11 items-center justify-center gap-2 px-5 text-[15px] font-semibold transition-colors";
+const TONES = {
+  solid: "bg-ink text-paper hover:bg-[#383838]",
+  light: "bg-paper text-ink hover:bg-[#dededc]",
+  line: "border border-current hover:bg-current/10",
+  danger: "bg-alert text-paper hover:bg-[#8a1a14]",
+};
+type Tone = keyof typeof TONES;
+
+export function Button({ tone = "solid", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
+  return <button type="button" className={`${BASE} ${TONES[tone]} ${className}`} {...props} />;
+}
+
+export function ButtonLink({ href, tone = "solid", children }: { href: string; tone?: Tone; children: ReactNode }) {
+  return (
+    <Link href={href} className={`${BASE} ${TONES[tone]}`}>
+      {children}
+    </Link>
+  );
+}
+
+export function TextButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={`link min-h-11 text-[15px] font-medium split:min-h-8 ${className}`} {...props} />;
+}
+
+interface MoveProps {
+  id: string;
+  name: string;
+  index: number;
+  count: number;
+  onMove: (direction: Direction) => void;
+}
+
+/** Stays focusable at either end (aria-disabled), so keyboard users never lose their place. */
+export function MoveButtons({ id, name, index, count, onMove }: MoveProps) {
+  const button = (direction: Direction) => {
+    const atEnd = direction === "up" ? index <= 0 : index >= count - 1;
+    const Arrow = direction === "up" ? ArrowUp : ArrowDown;
+    const buttonId = `move-${id}-${direction}`;
+    return (
+      <button
+        type="button"
+        id={buttonId}
+        aria-label={`Move ${name.slice(0, 80)} ${direction}`}
+        aria-disabled={atEnd}
+        className={`grid size-11 place-items-center split:size-8 ${atEnd ? "cursor-default text-[#a5a5a3]" : "text-mute hover:text-ink"}`}
+        onClick={() => {
+          if (atEnd) return;
+          onMove(direction);
+          announce(`Moved to position ${index + (direction === "up" ? 0 : 2)} of ${count}`);
+          focusLater(buttonId);
+        }}
+      >
+        <Arrow />
+      </button>
+    );
+  };
+  return (
+    <span className="flex flex-none">
+      {button("up")}
+      {button("down")}
+    </span>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  hint?: string;
+  error?: string;
+  multiline?: boolean;
+  large?: boolean;
+  dark?: boolean;
+  autoFocus?: boolean;
+  type?: string;
+  autoComplete?: string;
+}
+
+export function Field({ label, value, onChange, hint, error, multiline, large, dark, autoFocus, type = "text", autoComplete = "off" }: FieldProps) {
+  const id = useId();
+  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus();
+  }, [autoFocus]);
+  const note = error ?? hint;
+  const shared = {
+    id,
+    ref,
+    value,
+    autoComplete,
+    "aria-describedby": note ? `${id}-note` : undefined,
+    "aria-invalid": error ? true : undefined,
+    onChange: (event: { target: { value: string } }) => onChange(event.target.value),
+    className: `block w-full bg-transparent pb-2 pt-1 border-b outline-transparent focus:border-current focus:shadow-[0_2px_0_currentColor] ${dark ? "border-[#8a8a88]" : "border-[#767676]"} ${
+      large ? "text-[22px] font-medium leading-[1.35] tracking-[-0.015em]" : "text-[17px]"
+    }`,
+  };
+  return (
+    <div>
+      <label htmlFor={id} className={`text-[14px] font-medium ${dark ? "text-fog" : "text-mute"}`}>
+        {label}
+      </label>
+      {multiline ? <textarea rows={large ? 3 : 4} {...shared} /> : <input type={type} {...shared} />}
+      {note && (
+        <p id={`${id}-note`} className={`mt-1.5 text-[14px] ${dark ? "text-fog" : error ? "text-alert" : "text-mute"}`}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,272 @@
+import { newId, newVersion, stamp } from "./factory";
+import { liveBullets, liveItems } from "./queries";
+import { LIST_KINDS } from "./types";
+import type { AppState, Id, LibraryItem, ListKind, SectionKind, Version } from "./types";
+
+export type Direction = "up" | "down";
+
+/**
+ * Every change to user data is one of these. Keeping them as plain values applied by a pure
+ * function means undo/redo or drag and drop can be added without touching the data model.
+ */
+export type Action =
+  | { type: "item/add"; item: LibraryItem }
+  | { type: "item/update"; id: Id; patch: Record<string, unknown> }
+  | { type: "item/delete"; id: Id }
+  | { type: "item/restore"; id: Id }
+  | { type: "version/create"; id: Id; name: string; role: string; include: "everything" | "nothing" }
+  | { type: "version/rename"; id: Id; name: string; role: string }
+  | { type: "version/duplicate"; id: Id; newId: Id; name: string }
+  | { type: "version/delete"; id: Id }
+  | { type: "version/toggleSummary"; id: Id; on: boolean }
+  | { type: "version/toggleItem"; id: Id; itemId: Id; on: boolean }
+  | { type: "version/toggleBullet"; id: Id; bulletId: Id; on: boolean }
+  | { type: "version/removeReference"; id: Id; itemId: Id }
+  | { type: "version/moveSection"; id: Id; section: SectionKind; direction: Direction }
+  | { type: "version/moveItem"; id: Id; itemId: Id; direction: Direction }
+  | { type: "version/moveBullet"; id: Id; parentId: Id; bulletId: Id; direction: Direction }
+  | { type: "version/override"; id: Id; bulletId: Id; text: string }
+  | { type: "version/resetOverride"; id: Id; bulletId: Id }
+  | { type: "state/replace"; state: AppState }
+  | { type: "state/add"; state: AppState };
+
+export function move<T>(list: T[], value: T, direction: Direction): T[] {
+  const from = list.indexOf(value);
+  const to = direction === "up" ? from - 1 : from + 1;
+  if (from < 0 || to < 0 || to >= list.length) return list;
+  const next = [...list];
+  next.splice(from, 1);
+  next.splice(to, 0, value);
+  return next;
+}
+
+function without<V>(record: Record<Id, V>, ids: Iterable<Id>): Record<Id, V> {
+  const next = { ...record };
+  for (const id of ids) delete next[id];
+  return next;
+}
+
+const isListKind = (kind: LibraryItem["kind"]): kind is ListKind => (LIST_KINDS as readonly string[]).includes(kind);
+
+function editVersion(state: AppState, id: Id, edit: (version: Version) => Version): AppState {
+  const version = state.versions[id];
+  if (!version) return state;
+  const next = edit(version);
+  if (next === version) return state;
+  return { ...state, versions: { ...state.versions, [id]: { ...next, updatedAt: stamp() } } };
+}
+
+const setList = (version: Version, kind: ListKind, ids: Id[]): Version =>
+  ids === version.lists[kind] ? version : { ...version, lists: { ...version.lists, [kind]: ids } };
+
+/** Every ID a version remembers, including bullets of items that are switched off. */
+function referencedIds(state: AppState): Set<Id> {
+  const ids = new Set<Id>();
+  for (const version of Object.values(state.versions)) {
+    for (const kind of LIST_KINDS) version.lists[kind].forEach((id) => ids.add(id));
+    for (const [parentId, bulletIds] of Object.entries(version.bullets)) {
+      if (bulletIds.length) ids.add(parentId);
+      bulletIds.forEach((id) => ids.add(id));
+    }
+  }
+  return ids;
+}
+
+/** Drops deleted items once no version refers to them any more. */
+function prune(state: AppState): AppState {
+  const deleted = Object.values(state.items).filter((item) => item.deletedAt);
+  if (!deleted.length) return state;
+  const used = referencedIds(state);
+  const gone = deleted.filter((item) => !used.has(item.id)).map((item) => item.id);
+  return gone.length ? { ...state, items: without(state.items, gone) } : state;
+}
+
+function deleteItem(state: AppState, id: Id): AppState {
+  const item = state.items[id];
+  if (!item || item.deletedAt || item.kind === "profile") return state;
+  const deletedAt = stamp();
+  const items = { ...state.items, [id]: { ...item, deletedAt } };
+  for (const bullet of liveBullets(state.items, id)) items[bullet.id] = { ...bullet, deletedAt };
+  return prune({ ...state, items });
+}
+
+function restoreItem(state: AppState, id: Id): AppState {
+  const item = state.items[id];
+  if (!item?.deletedAt) return state;
+  const items = { ...state.items };
+  const revive = (target: LibraryItem) => {
+    const { deletedAt: _deletedAt, ...rest } = target;
+    items[target.id] = rest as LibraryItem;
+  };
+  revive(item);
+  if (item.kind === "bullet") {
+    const parent = items[item.parentId];
+    if (parent?.deletedAt) revive(parent);
+  } else {
+    // Bring back only the bullets that were deleted together with this item.
+    for (const other of Object.values(state.items)) {
+      if (other.kind === "bullet" && other.parentId === id && other.deletedAt === item.deletedAt) revive(other);
+    }
+  }
+  return { ...state, items };
+}
+
+function createVersion(state: AppState, action: Extract<Action, { type: "version/create" }>): AppState {
+  const version = { ...newVersion(action.name, action.role), id: action.id };
+  if (action.include === "everything") {
+    for (const kind of LIST_KINDS) version.lists[kind] = liveItems(state.items, kind).map((item) => item.id);
+    for (const id of [...version.lists.experience, ...version.lists.project]) {
+      version.bullets[id] = liveBullets(state.items, id).map((bullet) => bullet.id);
+    }
+  }
+  return { ...state, versions: { ...state.versions, [version.id]: version } };
+}
+
+function toggleItem(state: AppState, versionId: Id, itemId: Id, on: boolean): AppState {
+  const item = state.items[itemId];
+  if (!item || !isListKind(item.kind)) return state;
+  const kind = item.kind;
+  return editVersion(state, versionId, (version) => {
+    const list = version.lists[kind];
+    if (on === list.includes(itemId)) return version;
+    if (!on) return setList(version, kind, list.filter((id) => id !== itemId));
+    const next = setList(version, kind, [...list, itemId]);
+    const takesBullets = kind === "experience" || kind === "project";
+    // The first time an item is switched on it brings its bullets. After that, the version's own choice is kept.
+    if (!takesBullets || version.bullets[itemId]) return next;
+    return { ...next, bullets: { ...version.bullets, [itemId]: liveBullets(state.items, itemId).map((b) => b.id) } };
+  });
+}
+
+function toggleBullet(state: AppState, versionId: Id, bulletId: Id, on: boolean): AppState {
+  const bullet = state.items[bulletId];
+  if (bullet?.kind !== "bullet") return state;
+  return editVersion(state, versionId, (version) => {
+    const list = version.bullets[bullet.parentId] ?? [];
+    if (on === list.includes(bulletId)) return version;
+    const next = on ? [...list, bulletId] : list.filter((id) => id !== bulletId);
+    return { ...version, bullets: { ...version.bullets, [bullet.parentId]: next } };
+  });
+}
+
+function removeReference(state: AppState, versionId: Id, itemId: Id): AppState {
+  return prune(
+    editVersion(state, versionId, (version) => {
+      const lists = { ...version.lists };
+      for (const kind of LIST_KINDS) lists[kind] = lists[kind].filter((id) => id !== itemId);
+      const bullets: Record<Id, Id[]> = {};
+      for (const [parentId, ids] of Object.entries(version.bullets)) {
+        if (parentId !== itemId) bullets[parentId] = ids.filter((id) => id !== itemId);
+      }
+      return { ...version, lists, bullets, overrides: without(version.overrides, [itemId, ...(version.bullets[itemId] ?? [])]) };
+    }),
+  );
+}
+
+function override(state: AppState, versionId: Id, bulletId: Id, text: string | undefined): AppState {
+  const bullet = state.items[bulletId];
+  return editVersion(state, versionId, (version) => {
+    // Typing the library wording back in is the same as resetting, so the bullet follows the library again.
+    if (text === undefined || (bullet?.kind === "bullet" && bullet.text === text)) {
+      return bulletId in version.overrides ? { ...version, overrides: without(version.overrides, [bulletId]) } : version;
+    }
+    return { ...version, overrides: { ...version.overrides, [bulletId]: text } };
+  });
+}
+
+/** Adds imported data next to the existing data under fresh IDs, so nothing can be overwritten. */
+function addState(state: AppState, incoming: AppState): AppState {
+  const ids = new Map<Id, Id>();
+  const mapped = (id: Id) => {
+    let next = ids.get(id);
+    if (!next) ids.set(id, (next = newId()));
+    return next;
+  };
+  const items = { ...state.items };
+  for (const item of Object.values(incoming.items).sort((a, b) => a.createdAt - b.createdAt)) {
+    if (item.kind === "profile") {
+      if (!items[item.id]) items[item.id] = item;
+      continue;
+    }
+    const copy = { ...item, id: mapped(item.id), createdAt: stamp() };
+    if (copy.kind === "bullet") copy.parentId = mapped(copy.parentId);
+    items[copy.id] = copy;
+  }
+  const versions = { ...state.versions };
+  for (const version of Object.values(incoming.versions).sort((a, b) => a.createdAt - b.createdAt)) {
+    const lists = { ...version.lists };
+    for (const kind of LIST_KINDS) lists[kind] = lists[kind].map(mapped);
+    const id = newId();
+    versions[id] = {
+      ...version,
+      id,
+      createdAt: stamp(),
+      lists,
+      bullets: Object.fromEntries(Object.entries(version.bullets).map(([parent, list]) => [mapped(parent), list.map(mapped)])),
+      overrides: Object.fromEntries(Object.entries(version.overrides).map(([bullet, text]) => [mapped(bullet), text])),
+    };
+  }
+  return { items, versions };
+}
+
+export function applyAction(state: AppState, action: Action): AppState {
+  switch (action.type) {
+    case "item/add":
+      return { ...state, items: { ...state.items, [action.item.id]: action.item } };
+    case "item/update": {
+      const item = state.items[action.id];
+      if (!item) return state;
+      const next = { ...item, ...action.patch, id: item.id, kind: item.kind } as LibraryItem;
+      return { ...state, items: { ...state.items, [item.id]: next } };
+    }
+    case "item/delete":
+      return deleteItem(state, action.id);
+    case "item/restore":
+      return restoreItem(state, action.id);
+    case "version/create":
+      return createVersion(state, action);
+    case "version/rename":
+      return editVersion(state, action.id, (version) => ({ ...version, name: action.name, role: action.role }));
+    case "version/duplicate": {
+      const source = state.versions[action.id];
+      if (!source) return state;
+      const now = stamp();
+      const copy: Version = { ...structuredClone(source), id: action.newId, name: action.name, createdAt: now, updatedAt: now };
+      return { ...state, versions: { ...state.versions, [copy.id]: copy } };
+    }
+    case "version/delete":
+      return prune({ ...state, versions: without(state.versions, [action.id]) });
+    case "version/toggleSummary":
+      return editVersion(state, action.id, (version) => ({ ...version, showSummary: action.on }));
+    case "version/toggleItem":
+      return toggleItem(state, action.id, action.itemId, action.on);
+    case "version/toggleBullet":
+      return toggleBullet(state, action.id, action.bulletId, action.on);
+    case "version/removeReference":
+      return removeReference(state, action.id, action.itemId);
+    case "version/moveSection":
+      return editVersion(state, action.id, (version) => {
+        const sectionOrder = move(version.sectionOrder, action.section, action.direction);
+        return sectionOrder === version.sectionOrder ? version : { ...version, sectionOrder };
+      });
+    case "version/moveItem":
+      return editVersion(state, action.id, (version) => {
+        const kind = LIST_KINDS.find((k) => version.lists[k].includes(action.itemId));
+        return kind ? setList(version, kind, move(version.lists[kind], action.itemId, action.direction)) : version;
+      });
+    case "version/moveBullet":
+      return editVersion(state, action.id, (version) => {
+        const list = version.bullets[action.parentId] ?? [];
+        const next = move(list, action.bulletId, action.direction);
+        return next === list ? version : { ...version, bullets: { ...version.bullets, [action.parentId]: next } };
+      });
+    case "version/override":
+      return override(state, action.id, action.bulletId, action.text);
+    case "version/resetOverride":
+      return override(state, action.id, action.bulletId, undefined);
+    case "state/replace":
+      return action.state;
+    case "state/add":
+      return addState(state, action.state);
+  }
+}

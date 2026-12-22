@@ -1,0 +1,61 @@
+/*
+ * The resume page. The preview and the printed PDF both use exactly these rules.
+ * Everything is sized in physical units, and the preview is scaled with a transform,
+ * which never changes where lines break.
+ */
+.resume {
+  --page-height: 297mm;
+  --margin-block: 14mm;
+  --margin-inline: 16mm;
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: var(--page-height);
+  padding: var(--margin-block) var(--margin-inline);
+  background: #fff;
+  color: #16181d;
+  font-family: var(--font-resume), Calibri, Arial, sans-serif;
+  font-size: 11.5pt;
+  font-weight: 400;
+  line-height: 1.36;
+  letter-spacing: 0;
+  text-align: left;
+  /* Without this, screen and print round letter widths differently and lines can wrap differently. */
+  text-rendering: geometricPrecision;
+  /* Joined letters such as "ti" can confuse software that reads resumes. */
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+.resume h1 { font-size: 23pt; font-weight: 700; line-height: 1.12; }
+.resume h2 { margin-top: 12pt; padding-bottom: 1pt; border-bottom: 0.75pt solid #16181d; font-size: 12.5pt; font-weight: 700; line-height: 1.3; }
+.resume h2 + * { margin-top: 4.5pt; }
+.resume .contact { margin-top: 3pt; }
+.resume .contact span:not(:last-child)::after { content: "|"; margin: 0 3pt 0 5pt; color: #6b6f78; }
+.resume a { color: inherit; text-decoration: underline; text-underline-offset: 1.5pt; }
+.resume .entry + .entry { margin-top: 5.5pt; }
+.resume .entry-head { display: flex; justify-content: space-between; gap: 12pt; }
+.resume .entry-head h3 { font-size: inherit; font-weight: 700; }
+.resume .entry-head h3 a { font-weight: 400; }
+.resume .entry-head > span { flex: none; max-width: 45%; text-align: right; }
+.resume ul { padding-left: 13pt; list-style: disc; }
+.resume li { padding-left: 1.5pt; }
+
+.print-root { display: none; }
+
+@page {
+  size: A4;
+  /* No page margin: the template has its own, and browsers then leave out their date and URL lines. */
+  margin: 0;
+}
+@media print {
+  html, body { background: #fff; }
+  body > *:not(.print-root) { display: none !important; }
+  .print-root { display: block; }
+  .print-root .resume {
+    min-height: 0;
+    /* Repeats the top and bottom margins if someone exports more than one page. */
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .resume [data-block] { break-inside: avoid; orphans: 1; widows: 1; }
+  .resume [data-keep] { break-after: avoid; }
+}
