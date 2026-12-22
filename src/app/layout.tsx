@@ -1,25 +1,42 @@
 import type { Metadata, Viewport } from "next";
-import { Bodoni_Moda, Carlito, Hanken_Grotesk } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppRoot } from "@/ui/AppRoot";
 import "./globals.css";
 import "@/resume/resume.css";
 
-// next/font downloads these at build time and serves them from our own domain.
-const display = Bodoni_Moda({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-bodoni" });
-const body = Hanken_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-hanken" });
-// A static font, not a variable one: Chromium embeds it as ordinary TrueType, which resume parsers read reliably.
-const resume = Carlito({ subsets: ["latin", "latin-ext"], weight: ["400", "700"], variable: "--font-resume" });
+const body = Schibsted_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-schibsted" });
+
+// Fixed-weight Source Serif 4 files. Google serves it as a variable font, which Chromium
+// embeds in PDFs as Type 3, a format that some resume parsers read badly.
+const resume = localFont({
+  src: [
+    { path: "../resume/fonts/source-serif-4-latin-400-normal.woff2", weight: "400" },
+    { path: "../resume/fonts/source-serif-4-latin-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--font-resume",
+  adjustFontFallback: false,
+});
+const resumeExtended = localFont({
+  src: [
+    { path: "../resume/fonts/source-serif-4-latin-ext-400-normal.woff2", weight: "400" },
+    { path: "../resume/fonts/source-serif-4-latin-ext-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--font-resume-extended",
+  adjustFontFallback: false,
+  preload: false,
+});
 
 export const metadata: Metadata = {
   title: { default: "CVStitch", template: "%s · CVStitch" },
   description: "Keep one library of your experience and build a one-page resume for each job. Everything stays in your browser.",
 };
-export const viewport: Viewport = { themeColor: "#ffffff" };
+export const viewport: Viewport = { themeColor: "#0a3633" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${resume.variable}`}>
+    <html lang="en" className={`${body.variable} ${resume.variable} ${resumeExtended.variable}`}>
       <body>
         <AppRoot>{children}</AppRoot>
       </body>

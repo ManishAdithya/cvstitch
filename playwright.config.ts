@@ -7,7 +7,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure", actionTimeout: 8000 },
   // Always the production build: run `npm run build` first.
   webServer: { command: `npx next start -p ${PORT}`, port: PORT, reuseExistingServer: true },
   projects: [

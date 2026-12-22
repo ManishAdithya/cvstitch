@@ -17,7 +17,7 @@ test("downloads a backup and restores it in an empty browser", async ({ page, br
   await fresh.getByLabel("Backup file").setInputFiles(file(content));
   await expect(fresh.getByRole("dialog")).toContainText("4 resumes");
   await fresh.getByRole("button", { name: "Import", exact: true }).click();
-  await fresh.getByRole("link", { name: "Versions" }).click();
+  await fresh.getByRole("link", { name: "My resumes" }).click();
   await expect(fresh.getByRole("link", { name: /^Northbeam/ })).toBeVisible();
   await context.close();
 });
@@ -56,11 +56,11 @@ test("keeps working when storage is unavailable, and says so", async ({ page }) 
       throw new DOMException("Blocked", "SecurityError");
     };
   });
-  await page.goto("/");
+  await page.goto("/resumes");
   await expect(page.getByText("nothing will be saved when you close this tab")).toBeVisible();
   await page.getByRole("button", { name: "Try it with sample data" }).click();
   await openVersion(page, "Northbeam");
-  await expect(preview(page).getByText("Not saved")).toBeVisible();
+  await expect(page.getByText("Not saved").filter({ visible: true })).toBeVisible();
 });
 
 test("reports full storage, keeps the edit, and recovers", async ({ page }) => {
@@ -83,4 +83,13 @@ test("reports full storage, keeps the edit, and recovers", async ({ page }) => {
   await saved(page);
   await page.reload();
   await expect(preview(page).getByText("Written while storage was full.")).toBeVisible();
+});
+
+test("saves a click at once, without relying on the browser's closing events", async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const type of ["pagehide", "beforeunload", "visibilitychange"]) window.addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+  });
+  await openSample(page);
+  await page.goto("/backup");
+  await expect(page.getByRole("complementary").locator("dd").first()).toHaveText("4");
 });

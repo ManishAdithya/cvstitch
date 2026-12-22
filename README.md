@@ -36,14 +36,14 @@ src/domain/     Types, changes, resolved resume, import validation. No React or 
 src/storage/    IndexedDB reads and writes
 src/state/      In-memory store and autosave
 src/resume/     A4 template, its print styles, overflow measurement
-src/features/   Library, versions, preview, backup
-src/ui/         Shared controls
+src/features/   Landing, resumes, editor (with the thread), preview, library, backup
+src/ui/         Shared controls, animated lists and motion helpers
 tests/          unit, e2e, performance
 ```
 
 1. A screen dispatches an action. `applyAction` returns new state and leaves unchanged records untouched.
 2. Components subscribe to the slice they show, so a keystroke re-renders only what it affects.
-3. After 250 ms, changed records are written in one transaction. Closing or reloading the page saves at once.
+3. Clicks are saved at once and typing after a 250 ms pause, each in one transaction. Closing the page saves whatever is waiting.
 4. `resolveResume` combines a version with the library into plain content, which the template draws.
 
 ## Key decisions
@@ -55,12 +55,21 @@ tests/          unit, e2e, performance
 | Browser print | A PDF library | Real text, real links and a single template. The user goes through the print window |
 | Preview scaled with a CSS transform | Smaller font sizes on screen | A transform cannot change line breaks |
 | Measure rendered lines | Estimate from character counts | Correct for wrapping, fonts and long words |
-| A static resume font (Carlito) | A variable font | Chromium embedded the variable font as Type 3, which some parsers read badly |
+| Fixed-weight Source Serif 4 files, kept in the repo | The variable font from Google Fonts | Chromium embeds a variable font as Type 3, which some parsers read badly |
+| One SVG thread whose ends are read from the page | Calculating positions, or redrawing on every frame | Always matches the real layout, and works only when something scrolls, resizes or changes |
+| CSS animations and the browser's own animation API | Framer Motion | Everything here fits in a few small files, without another library |
+| Tabs below 1200px | Squeezing three columns | The page stays readable. The hidden page keeps its layout, so the fit message is still right |
 | Small custom store and IndexedDB code | Zustand and Dexie | Few dependencies, at the cost of maintaining and testing that code |
 | Hand-written import validation | A schema library | One file format, clear messages, and unknown fields are dropped |
 | `@axe-core/playwright` (tests only) | Manual checks alone | Catches missing labels and poor contrast on every run |
 
 **Preview and PDF.** Both render the same component with the same CSS. Blocks marked `data-block` never split across pages, and headings marked `data-keep` stay with their content. The overflow warning reads those same markers. Tests compare every line break on screen and in print layout, and check the PDF's page count, page size, links and fonts.
+
+**The thread.** The selected library bullet and its line on the page carry the same ID. One SVG layer looks both up, reads their positions and draws between them. It hides if either end is scrolled out of its panel or missing from the page. It is decorative, so the same link is announced to screen readers and the line is highlighted.
+
+**Motion.** Lines on the resume slide to their new places when something is added, removed or reordered. Overflow is measured from the real layout, so `Morph` wraps the preview: React runs the preview's measurement first, after any running movement is cancelled, and only then starts the animation. Typing never triggers it. Reduced motion turns every animation off.
+
+**Landing page.** Its demos run the app's own reducer, template and overflow check on sample data held in memory. Nothing typed there is saved.
 
 **Later features.** Order is stored as lists, which suits drag and drop. All changes pass through one pure function, which suits undo. `.tex` export and keyword matching can read the output of `resolveResume`.
 
@@ -70,21 +79,23 @@ tests/          unit, e2e, performance
 
 | Typing in | Speed | Key press: median | 95% within | Slowest | Preview updated: median | 95% within |
 |---|---|---|---|---|---|---|
-| Library bullet | Normal | 4 ms | 5 ms | 6 ms | not shown there | |
-| Resume with 5 projects, 30 bullets | Normal | 4 ms | 14 ms | 19 ms | 5 ms | 68 ms |
-| Resume with all 50 projects, 300 bullets | Normal | 17 ms | 26 ms | 29 ms | 18 ms | 82 ms |
-| Library bullet | 4x slower | 29 ms | 45 ms | 70 ms | not shown there | |
-| Resume with 5 projects, 30 bullets | 4x slower | 30 ms | 53 ms | 94 ms | 32 ms | 107 ms |
-| Resume with all 50 projects, 300 bullets | 4x slower | 45 ms | 124 ms | 183 ms | 61 ms | 181 ms |
+| Library bullet | Normal | 3 ms | 4 ms | 7 ms | not shown there | |
+| Resume with 5 projects, 30 bullets | Normal | 13 ms | 19 ms | 22 ms | 15 ms | 79 ms |
+| Resume with all 50 projects, 300 bullets | Normal | 14 ms | 23 ms | 29 ms | 16 ms | 82 ms |
+| Library bullet | 4x slower | 17 ms | 25 ms | 41 ms | not shown there | |
+| Resume with 5 projects, 30 bullets | 4x slower | 28 ms | 42 ms | 65 ms | 30 ms | 108 ms |
+| Resume with all 50 projects, 300 bullets | 4x slower | 34 ms | 47 ms | 64 ms | 38 ms | 123 ms |
 
 "4x slower" uses Chromium's processor throttling to imitate a weaker device. It is not a test on a real phone.
 
 ## Known limits
 
 - Tested automatically in Chromium only. Firefox and Safari may break lines differently, so check the PDF there.
+- The scissors on the landing page move only in browsers with scroll-driven animations. Elsewhere they stay still.
 - Accessibility was checked with axe and keyboard tests, not with a full screen reader session.
 - In the print window, keep the paper at A4 and margins at Default. Changing them changes the PDF.
 - Data does not sync between devices. Clearing site data deletes it, so download backups.
 - If two tabs edit the same item at the same moment, the last save wins.
 - One resume template, and A4 only.
+- A resume card's fabric follows its position in the list, so deleting a resume can change the colour of later ones.
 - Not in version 1: drag and drop, undo, `.tex` export and keyword matching.

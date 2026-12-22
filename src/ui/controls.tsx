@@ -7,29 +7,41 @@ import type { Direction } from "@/domain/actions";
 import { announce, focusLater } from "./focus";
 import { ArrowDown, ArrowUp } from "./icons";
 
-const BASE = "inline-flex min-h-11 items-center justify-center gap-2 px-5 text-[15px] font-semibold transition-colors";
+const BASE = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[5px] px-5 text-[15px] font-bold transition-[background-color,transform] duration-150 active:translate-y-px";
 const TONES = {
-  solid: "bg-ink text-paper hover:bg-[#383838]",
-  light: "bg-paper text-ink hover:bg-[#dededc]",
+  solid: "bg-thread text-onthread hover:bg-[#ff7759]",
+  light: "bg-paper text-ink hover:bg-[#dbe7e3]",
   line: "border border-current hover:bg-current/10",
-  danger: "bg-alert text-paper hover:bg-[#8a1a14]",
+  danger: "bg-alert text-paper hover:bg-[#861a14]",
 };
 type Tone = keyof typeof TONES;
 
+const Stitch = () => (
+  <svg className="stitch-line" aria-hidden="true">
+    <rect width="100%" height="100%" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="8 6" />
+  </svg>
+);
+
 export function Button({ tone = "solid", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
-  return <button type="button" className={`${BASE} ${TONES[tone]} ${className}`} {...props} />;
+  return (
+    <button type="button" className={`${BASE} ${TONES[tone]} ${tone === "solid" ? "stitch" : ""} ${className}`} {...props}>
+      {props.children}
+      {tone === "solid" && <Stitch />}
+    </button>
+  );
 }
 
 export function ButtonLink({ href, tone = "solid", children }: { href: string; tone?: Tone; children: ReactNode }) {
   return (
-    <Link href={href} className={`${BASE} ${TONES[tone]}`}>
+    <Link href={href} className={`${BASE} ${TONES[tone]} ${tone === "solid" ? "stitch" : ""}`}>
       {children}
+      {tone === "solid" && <Stitch />}
     </Link>
   );
 }
 
 export function TextButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={`link min-h-11 text-[15px] font-medium split:min-h-8 ${className}`} {...props} />;
+  return <button type="button" className={`link min-h-11 text-[14.5px] font-semibold split:min-h-8 ${className}`} {...props} />;
 }
 
 interface MoveProps {
@@ -52,7 +64,7 @@ export function MoveButtons({ id, name, index, count, onMove }: MoveProps) {
         id={buttonId}
         aria-label={`Move ${name.slice(0, 80)} ${direction}`}
         aria-disabled={atEnd}
-        className={`grid size-11 place-items-center split:size-8 ${atEnd ? "cursor-default text-[#a5a5a3]" : "text-mute hover:text-ink"}`}
+        className={`grid size-11 place-items-center rounded-[4px] transition-colors desk:size-8 ${atEnd ? "cursor-default opacity-35" : "hover:bg-current/12 [&>svg]:transition-transform [&>svg]:duration-150 active:[&>svg]:scale-75"}`}
         onClick={() => {
           if (atEnd) return;
           onMove(direction);
@@ -80,13 +92,12 @@ interface FieldProps {
   error?: string;
   multiline?: boolean;
   large?: boolean;
-  dark?: boolean;
   autoFocus?: boolean;
   type?: string;
   autoComplete?: string;
 }
 
-export function Field({ label, value, onChange, hint, error, multiline, large, dark, autoFocus, type = "text", autoComplete = "off" }: FieldProps) {
+export function Field({ label, value, onChange, hint, error, multiline, large, autoFocus, type = "text", autoComplete = "off" }: FieldProps) {
   const id = useId();
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -101,18 +112,16 @@ export function Field({ label, value, onChange, hint, error, multiline, large, d
     "aria-describedby": note ? `${id}-note` : undefined,
     "aria-invalid": error ? true : undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-    className: `block w-full bg-transparent pb-2 pt-1 border-b outline-transparent focus:border-current focus:shadow-[0_2px_0_currentColor] ${dark ? "border-[#8a8a88]" : "border-[#767676]"} ${
-      large ? "text-[22px] font-medium leading-[1.35] tracking-[-0.015em]" : "text-[17px]"
-    }`,
+    className: `mt-1 block w-full rounded-[4px] border border-field bg-paper px-3 py-2.5 transition-colors hover:border-ink ${large ? "text-[18px] font-medium leading-[1.4]" : "text-[16px]"}`,
   };
   return (
     <div>
-      <label htmlFor={id} className={`text-[14px] font-medium ${dark ? "text-fog" : "text-mute"}`}>
+      <label htmlFor={id} className={"text-[14px] font-semibold"}>
         {label}
       </label>
       {multiline ? <textarea rows={large ? 3 : 4} {...shared} /> : <input type={type} {...shared} />}
       {note && (
-        <p id={`${id}-note`} className={`mt-1.5 text-[14px] ${dark ? "text-fog" : error ? "text-alert" : "text-mute"}`}>
+        <p id={`${id}-note`} className={`mt-1.5 text-[14px] ${error ? "text-alert" : "text-sage"}`}>
           {note}
         </p>
       )}

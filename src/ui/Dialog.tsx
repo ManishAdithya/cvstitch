@@ -17,8 +17,8 @@ export function Dialog({ title, onClose, children, actions }: { title: string; o
     };
   }, []);
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(event) => (event.preventDefault(), onClose())} className="w-[min(560px,calc(100vw-32px))] max-w-none bg-paper p-6 text-ink sm:p-10">
-      <h2 id={id} className="display-small text-[30px]">
+    <dialog ref={ref} aria-labelledby={id} onCancel={(event) => (event.preventDefault(), onClose())} className="w-[min(560px,calc(100vw-32px))] max-w-none on-light rounded-[6px] p-6 sm:p-9">
+      <h2 id={id} className="heading text-[28px]">
         {title}
       </h2>
       <div className="mt-4 space-y-5 text-[16px]">{children}</div>

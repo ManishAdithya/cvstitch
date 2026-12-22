@@ -4,6 +4,8 @@ export interface Overflow {
   /** Where page one ends, in unscaled CSS pixels from the top of the sheet. */
   cutAt: number;
   height: number;
+  /** Unused space on page one, in millimetres. */
+  spare: number;
 }
 
 /** Counts rendered lines from the real layout, so wrapping and fonts are always right. */
@@ -31,7 +33,9 @@ export function measureOverflow(sheet: HTMLElement): Overflow | null {
   const top = (element: Element) => (element.getBoundingClientRect().top - box.top) / scale;
   const bottom = (element: Element) => (element.getBoundingClientRect().bottom - box.top) / scale;
 
-  const result: Overflow = { lines: 0, cutAt: 0, height: sheet.offsetHeight };
+  const last = blocks.at(-1);
+  const spare = Math.max(0, Math.floor(((limit - (last ? bottom(last) : 0)) * 25.4) / 96));
+  const result: Overflow = { lines: 0, cutAt: 0, height: sheet.offsetHeight, spare };
   let first = blocks.findIndex((block) => bottom(block) > limit + 0.5);
   if (first < 0) return result;
   while (first > 0 && blocks[first - 1]?.hasAttribute("data-keep")) first -= 1;
@@ -42,4 +46,4 @@ export function measureOverflow(sheet: HTMLElement): Overflow | null {
   return result;
 }
 
-export const linesText = (lines: number) => `${lines} ${lines === 1 ? "line runs" : "lines run"} past page one`;
+export const linesText = (lines: number) => `${lines} ${lines === 1 ? "line" : "lines"} over`;

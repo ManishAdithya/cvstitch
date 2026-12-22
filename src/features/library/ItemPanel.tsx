@@ -78,14 +78,13 @@ interface Props {
   onAddAnother?: () => void;
 }
 
-/** Edits any library item. The profile is edited in the page itself; everything else in the black panel. */
+/** Edits any library item. The profile is edited in the page itself; everything else in a panel beside the list. */
 export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
   const [deleting, setDeleting] = useState(false);
   const versions = useApp((s) => s.versions);
   const uses = usedIn(versions, item.id);
   const parent = useApp((s) => (item.kind === "bullet" ? s.items[item.parentId] : undefined));
   const bulletsLost = useApp((s) => liveBullets(s.items, item.id).length);
-  const dark = item.kind !== "profile";
   const values = item as unknown as Record<string, string>;
 
   const remove = () => {
@@ -94,7 +93,7 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
     onClose?.();
   };
   const discardIfBlank = () => {
-    if (dark && isBlank(item) && !bulletsLost) dispatch({ type: "item/delete", id: item.id });
+    if (item.kind !== "profile" && isBlank(item) && !bulletsLost) dispatch({ type: "item/delete", id: item.id });
   };
   const done = () => {
     discardIfBlank();
@@ -104,9 +103,8 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
   const fields = FIELDS[item.kind].map((field, i) => (
     <div key={field.key} className={field.multiline ? "col-span-full" : ""}>
       <Field
-        dark={dark}
         large={item.kind === "bullet"}
-        autoFocus={dark && i === 0}
+        autoFocus={item.kind !== "profile" && i === 0}
         label={field.label}
         type={field.type}
         multiline={field.multiline}
@@ -120,24 +118,21 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
 
   if (item.kind === "profile")
     return (
-      <div className="grid gap-x-8 gap-y-6 py-8 sm:grid-cols-2">
-        {fields}
-        <ProfileLinks profile={item} />
+      <div className="@container">
+        {onClose && <PanelHeading title={HEADINGS.profile} onDone={onClose} />}
+        <div className="grid gap-x-6 gap-y-5 @lg:grid-cols-2">
+          {fields}
+          <ProfileLinks profile={item} />
+        </div>
       </div>
     );
 
   return (
-    <div className="flex min-h-full flex-col split:h-full split:overflow-y-auto" onKeyDown={(event) => event.key === "Escape" && !deleting && done()}>
-      <div className="flex min-h-[76px] items-center justify-between px-5 split:px-10">
-        <h2 className="text-[17px] font-semibold">{HEADINGS[item.kind]}</h2>
-        <Button tone="light" onClick={done}>
-          Done
-        </Button>
-      </div>
-      <div className="flex-1 px-5 pb-10 pt-4 split:px-10">
-        {parent && <p className="display-small mb-6 text-[26px]">{itemTitle(parent)}</p>}
-        <div className="grid grid-cols-1 gap-x-8 gap-y-7">{fields}</div>
-        <div className="mt-8 flex flex-wrap gap-x-7">
+    <div onKeyDown={(event) => event.key === "Escape" && !deleting && done()}>
+      <PanelHeading title={HEADINGS[item.kind]} detail={parent && itemTitle(parent)} onDone={done} />
+      <div>
+        <div className="grid grid-cols-1 gap-y-5">{fields}</div>
+        <div className="mt-4 flex flex-wrap gap-x-6">
           {(item.kind === "experience" || item.kind === "project") && (
             <TextButton
               onClick={() => {
@@ -161,15 +156,15 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
           )}
           <TextButton onClick={() => (isBlank(item) && !bulletsLost ? remove() : setDeleting(true))}>Delete</TextButton>
         </div>
-        <div className="mt-10 border-t border-edge pt-5">
+        <div className="mt-6 border-t border-line pt-4">
           <h3 className="text-[15px] font-semibold">{uses.length ? `Used in ${uses.length} ${uses.length === 1 ? "resume" : "resumes"}` : "Not used in any resume yet"}</h3>
           <ul className="mt-1">
             {uses.map((version) => (
-              <li key={version.id} className="flex items-center justify-between gap-4 border-b border-edge">
+              <li key={version.id} className="flex items-center justify-between gap-4 border-b border-line">
                 <Link href={`/edit?v=${version.id}`} className="flex min-h-11 items-center underline-offset-4 [overflow-wrap:anywhere] hover:underline">
                   {version.name}
                 </Link>
-                {item.id in version.overrides && <span className="text-[15px] text-fog">Has its own wording</span>}
+                {item.id in version.overrides && <span className="text-[14px] text-sage">Has its own wording</span>}
               </li>
             ))}
           </ul>
@@ -204,20 +199,32 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
   );
 }
 
+function PanelHeading({ title, detail, onDone }: { title: string; detail?: string; onDone: () => void }) {
+  return (
+    <div className="mb-5 flex items-start justify-between gap-4">
+      <div className="min-w-0 pt-1.5">
+        <h2 className="heading text-[24px]">{title}</h2>
+        {detail && <p className="mt-1 text-[15px] text-sage [overflow-wrap:anywhere]">{detail}</p>}
+      </div>
+      <Button onClick={onDone}>Done</Button>
+    </div>
+  );
+}
+
 function ProfileLinks({ profile }: { profile: Profile }) {
   const save = (links: Profile["links"]) => dispatch({ type: "item/update", id: profile.id, patch: { links } });
   const change = (id: Id, patch: { label?: string; url?: string }) => save(profile.links.map((link) => (link.id === id ? { ...link, ...patch } : link)));
   return (
-    <section aria-labelledby="links-title" className="col-span-full mt-4 border-t border-ink pt-4">
+    <section aria-labelledby="links-title" className="col-span-full mt-2 border-t border-line pt-4">
       <h2 id="links-title" className="text-[17px] font-semibold">
         Links
       </h2>
       <ul>
         {profile.links.map((link) => (
-          <li key={link.id} className="grid items-start gap-x-8 gap-y-3 border-b border-line py-5 sm:grid-cols-[1fr_1fr_auto]">
+          <li key={link.id} className="grid items-start gap-x-4 gap-y-3 border-b border-line py-5 @lg:grid-cols-[1fr_1fr_auto]">
             <Field label="Web address" type="url" value={link.url} error={linkError(link.url)} onChange={(url) => change(link.id, { url })} />
             <Field label="Text to show" hint="Leave empty to show the address" value={link.label} onChange={(label) => change(link.id, { label })} />
-            <TextButton className="sm:mt-5" aria-label={`Remove link ${link.label || link.url}`} onClick={() => save(profile.links.filter((other) => other.id !== link.id))}>
+            <TextButton className="@lg:mt-7" aria-label={`Remove link ${link.label || link.url}`} onClick={() => save(profile.links.filter((other) => other.id !== link.id))}>
               Remove
             </TextButton>
           </li>

@@ -66,7 +66,7 @@ for (const slowdown of [1, 4])
       await expect(page.getByText("Saved in this browser")).toBeVisible();
       if (place.path.startsWith("/")) await page.goto(place.path);
       else {
-        await page.goto("/");
+        await page.goto("/resumes");
         await page.getByRole("link", { name: place.path === "full" ? /^Everything/ : /^Normal/ }).click();
       }
       await page.getByRole("button", { name: place.open }).click();

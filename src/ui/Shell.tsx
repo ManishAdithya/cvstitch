@@ -4,31 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useSaveStatus } from "@/state/store";
+import { Crosshair } from "./motion";
+import { DrawnTick, Warning } from "./icons";
 
 const PAGES = [
-  { href: "/", label: "Versions" },
+  { href: "/resumes", label: "My resumes" },
   { href: "/library", label: "Library" },
   { href: "/backup", label: "Backup" },
 ];
 
-function Header() {
-  const path = usePathname();
+export function Logo({ href }: { href: string }) {
   return (
-    <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-x-8 px-5 split:px-12">
-      <Link href="/" className="display-small text-[25px]">
-        CVStitch
-      </Link>
-      <nav aria-label="Main" className="flex gap-5 text-[15.5px] sm:gap-7">
-        {PAGES.map(({ href, label }) => {
-          const current = href === "/" ? path === "/" || path.startsWith("/edit") : path.startsWith(href);
-          return (
-            <Link key={href} href={href} aria-current={current ? "page" : undefined} className={`flex min-h-11 items-center ${current ? "font-semibold shadow-[inset_0_-2px_#111]" : "font-medium text-mute hover:text-ink"}`}>
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
-    </header>
+    <Link href={href} className="flex min-h-11 items-center text-[22px] font-extrabold tracking-[-0.045em]">
+      CVStitch
+    </Link>
   );
 }
 
@@ -36,28 +25,49 @@ const STATUS = { loading: "Opening", saved: "Saved in this browser", saving: "Sa
 
 export function SaveNote() {
   const status = useSaveStatus();
-  return <span className="text-[15px] text-fog">{STATUS[status]}</span>;
+  const failed = status === "failed" || status === "unavailable";
+  return (
+    <span className={`flex items-center gap-1.5 whitespace-nowrap text-[14px] ${failed ? "font-semibold" : "opacity-85"}`}>
+      {failed ? <Warning size={16} /> : status === "saved" && <DrawnTick />}
+      {STATUS[status]}
+    </span>
+  );
 }
 
-/** On small screens the hidden preview keeps its layout, so overflow can still be measured while editing. */
-const HIDDEN_BUT_MEASURED = "max-split:invisible max-split:fixed max-split:inset-0 max-split:-z-10 max-split:overflow-hidden";
-
-/**
- * White working side, black result side. Below the split breakpoint they stack,
- * unless the screen chooses to show one at a time (`show`).
- */
-export function Shell({ children, aside, asideLabel, show }: { children: ReactNode; aside: ReactNode; asideLabel: string; show?: "main" | "aside" }) {
+/** Every screen except the editor: a dark bar above the mat. */
+export function Page({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+  const path = usePathname();
   return (
-    <div className="split:grid split:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]">
-      <div className={show === "aside" ? "max-split:hidden" : ""}>
-        <Header />
-        <main id="main" tabIndex={-1} className="@container px-5 pb-24 pt-2 outline-none split:px-12">
-          {children}
-        </main>
-      </div>
-      <aside aria-label={asideLabel} className={`bg-night text-paper split:sticky split:top-0 split:h-dvh ${show === "main" ? HIDDEN_BUT_MEASURED : ""} ${show === "aside" ? "max-split:min-h-dvh" : ""}`}>
-        {aside}
-      </aside>
+    <div className="mat relative flex flex-1 flex-col">
+      <Crosshair />
+      <header className="on-dark relative z-[1] flex min-h-16 flex-wrap items-center gap-x-8 px-5 split:px-10">
+        <Logo href="/" />
+        <nav aria-label="Main" className="flex gap-5 text-[15px] max-sm:order-last max-sm:w-full sm:gap-7">
+          {PAGES.map(({ href, label }) => {
+            const current = path.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={current ? "page" : undefined}
+                className={`relative flex min-h-11 items-center font-semibold transition-colors after:absolute after:inset-x-0 after:bottom-1 after:h-[3px] after:origin-left after:bg-thread after:transition-transform after:duration-200 sm:min-h-16 sm:after:bottom-0 ${
+                  current ? "text-paper" : "text-mist after:scale-x-0 hover:text-paper hover:after:scale-x-100"
+                }`}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+        {!bare && (
+          <span className="ml-auto">
+            <SaveNote />
+          </span>
+        )}
+      </header>
+      <main id="main" tabIndex={-1} className="relative z-[1] flex-1 outline-none">
+        {children}
+      </main>
     </div>
   );
 }

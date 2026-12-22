@@ -10,7 +10,9 @@ import type { AppState, Bullet, Id, ListItem, ListKind } from "@/domain/types";
 import { dispatch, store, useApp } from "@/state/store";
 import { Button, TextButton } from "@/ui/controls";
 import { focusLater } from "@/ui/focus";
-import { SaveNote, Shell } from "@/ui/Shell";
+import { CountUp } from "@/ui/motion";
+import { Page } from "@/ui/Shell";
+import { Reorder } from "@/ui/Reorder";
 import { ItemPanel } from "./ItemPanel";
 
 type Tab = "profile" | ListKind;
@@ -58,31 +60,44 @@ function Library({ item, kind }: { item: Id | null; kind: string | null }) {
   };
 
   return (
-    <Shell
-      show={current ? "aside" : "main"}
-      asideLabel={current ? `Edit ${itemTitle(current).slice(0, 60)}` : "Details"}
-      aside={current ? <ItemPanel key={current.id} item={current} onClose={close} onSelect={select} onAddAnother={current.kind === "skill" ? () => addItem("skill") : undefined} /> : <Overview items={items} />}
-    >
-      <h1 className="display pb-7 pt-3 text-[clamp(52px,16cqw,112px)]">Library</h1>
-      <nav aria-label="Library sections" className="-mx-5 overflow-x-auto px-5 split:mx-0 split:px-0">
-        <ul className="flex w-max min-w-full gap-6 border-b border-ink">
-          {TABS.map((option) => (
-            <li key={option}>
-              <button
-                type="button"
-                aria-current={tab === option ? "true" : undefined}
-                className={`min-h-11 whitespace-nowrap outline-offset-[-3px] ${tab === option ? "font-semibold shadow-[inset_0_-3px_#111]" : "font-medium text-mute hover:text-ink"}`}
-                onClick={() => (setTab(option), setSelected(undefined), setQuery(""))}
-              >
-                {option === "profile" ? "Profile" : SECTION_TITLES[option]}
-                {option !== "profile" && <span className="ml-1.5 font-normal text-mute">{liveItems(items, option).length}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {onProfile ? <ProfileSection onStart={ensureProfile} /> : <ItemList tab={tab} items={items} query={query} onQuery={setQuery} selected={selected} onSelect={select} onAdd={() => addItem(tab)} />}
-    </Shell>
+    <Page>
+      <div className="mx-auto grid max-w-[1360px] items-start gap-x-8 px-5 pb-16 split:grid-cols-[minmax(0,1fr)_minmax(340px,440px)] split:px-10">
+        <div className={current ? "max-split:hidden" : ""}>
+          <h1 className="display rise pb-7 pt-9 text-[clamp(48px,8vw,88px)]">Library</h1>
+          <nav aria-label="Library sections" className="scroll overflow-x-auto">
+            <ul className="flex w-max gap-1">
+              {TABS.map((option) => (
+                <li key={option}>
+                  <button
+                    type="button"
+                    aria-current={tab === option ? "true" : undefined}
+                    className={`min-h-12 whitespace-nowrap rounded-t-[5px] px-4 text-[15px] font-semibold outline-offset-[-4px] transition-colors duration-150 ${tab === option ? "on-light" : "text-mist hover:bg-deep hover:text-paper"}`}
+                    onClick={() => (setTab(option), setSelected(undefined), setQuery(""))}
+                  >
+                    {option === "profile" ? "Profile" : SECTION_TITLES[option]}
+                    {option !== "profile" && <span className="ml-1.5 font-medium opacity-85">{liveItems(items, option).length}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div key={tab} className="on-light p-5 sm:p-7">
+            <div className="appear">
+              {onProfile ? <ProfileSection onStart={ensureProfile} /> : <ItemList tab={tab} items={items} query={query} onQuery={setQuery} selected={selected} onSelect={select} onAdd={() => addItem(tab)} />}
+            </div>
+          </div>
+        </div>
+        <aside aria-label={current ? `Edit ${itemTitle(current).slice(0, 60)}` : "Details"} className={`split:sticky split:top-6 split:mt-9 ${current ? "max-split:mt-5" : "max-split:hidden"}`}>
+          {current ? (
+            <div key={current.id} className="on-light scroll appear p-5 sm:p-7 split:max-h-[calc(100dvh-48px)] split:overflow-y-auto">
+              <ItemPanel item={current} onClose={close} onSelect={select} onAddAnother={current.kind === "skill" ? () => addItem("skill") : undefined} />
+            </div>
+          ) : (
+            <Overview items={items} />
+          )}
+        </aside>
+      </div>
+    </Page>
   );
 }
 
@@ -90,9 +105,9 @@ function ProfileSection({ onStart }: { onStart: () => void }) {
   const profile = useApp((s) => s.items[PROFILE_ID]);
   if (profile?.kind !== "profile")
     return (
-      <div className="py-10">
-        <h2 className="display-small text-[28px]">Start with your name and contact details</h2>
-        <p className="mb-6 mt-2 max-w-[52ch] text-mute">They appear at the top of every resume, so you only type them once.</p>
+      <div className="py-4">
+        <h2 className="heading text-[28px]">Start with your name and contact details</h2>
+        <p className="mb-6 mt-2 max-w-[52ch] text-sage">They appear at the top of every resume, so you only type them once.</p>
         <Button onClick={onStart}>Add your details</Button>
       </div>
     );
@@ -119,27 +134,27 @@ function ItemList({ tab, items, query, onQuery, selected, onSelect, onAdd }: Lis
 
   if (!all.length)
     return (
-      <div className="py-10">
-        <h2 className="display-small text-[28px]">No {title} yet</h2>
-        <p className="mb-6 mt-2 max-w-[52ch] text-mute">Add everything you might ever use. Each resume picks only what it needs.</p>
+      <div className="py-4">
+        <h2 className="heading text-[28px]">No {title} yet</h2>
+        <p className="mb-6 mt-2 max-w-[52ch] text-sage">Add everything you might ever use. Each resume picks only what it needs.</p>
         <Button onClick={onAdd}>{ADD_LABEL[tab]}</Button>
       </div>
     );
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-5 py-6">
+      <div className="flex flex-wrap items-end justify-between gap-5 pb-6">
         <Button onClick={onAdd}>{ADD_LABEL[tab]}</Button>
-        <label className="w-full max-w-[280px] text-[14px] font-medium text-mute">
+        <label className="w-full max-w-[280px] text-[14px] font-semibold">
           Search {title}
-          <input type="search" value={query} onChange={(event) => onQuery(event.target.value)} className="block w-full border-b border-[#767676] pb-1.5 text-[17px] font-normal text-ink outline-transparent focus:border-ink focus:shadow-[0_2px_0_currentColor]" />
+          <input type="search" value={query} onChange={(event) => onQuery(event.target.value)} className="mt-1 block w-full rounded-[4px] border border-field bg-paper px-3 py-2 text-[16px] font-normal" />
         </label>
       </div>
-      {!shown.length && <p className="border-t border-line py-6 text-mute">Nothing matches “{query}”.</p>}
-      <ul>
+      {!shown.length && <p className="border-t border-line py-6 text-sage">Nothing matches “{query}”.</p>}
+      <Reorder order={shown.map((item) => item.id).join()}>
         {shown.map((item) => (
           <ItemRow key={item.id} item={item} bullets={liveBullets(items, item.id)} selected={selected} onSelect={onSelect} />
         ))}
-      </ul>
+      </Reorder>
     </>
   );
 }
@@ -152,30 +167,30 @@ const ItemRow = memo(
     const hasBullets = item.kind === "experience" || item.kind === "project";
     const active = selected === item.id;
     return (
-      <li className={`border-t border-line ${hasBullets ? "py-5 [contain-intrinsic-size:auto_300px] [content-visibility:auto]" : ""}`}>
-        <button type="button" id={`row-${item.id}`} aria-pressed={active} onClick={() => onSelect(item.id)} className={`block w-full py-2 text-left outline-offset-[-2px] ${active ? "bg-ink px-4 text-paper" : "hover:underline hover:underline-offset-4"}`}>
-          <span className={hasBullets ? "display-small text-[25px]" : "font-medium"}>{itemTitle(item)}</span>
-          <span className={`${hasBullets ? "block text-[15px]" : "ml-2"} ${active ? "text-fog" : "text-mute"}`}>{itemDetail(item)}</span>
+      <li data-flip={item.id} className={`border-t border-line ${hasBullets ? "py-5 [contain-intrinsic-size:auto_300px] [content-visibility:auto]" : ""}`}>
+        <button type="button" id={`row-${item.id}`} aria-pressed={active} onClick={() => onSelect(item.id)} className={`block w-full rounded-[4px] border-2 px-3 py-2 text-left transition-colors ${active ? "border-thread bg-paper" : "border-transparent hover:bg-paper"}`}>
+          <span className={hasBullets ? "heading text-[21px]" : "font-semibold"}>{itemTitle(item)}</span>
+          <span className={`${hasBullets ? "block text-[15px]" : "ml-2"} text-sage`}>{itemDetail(item)}</span>
         </button>
         {hasBullets && (
           <>
-            <ul className="mt-1">
+            <Reorder order={bullets.map((bullet) => bullet.id).join()} className="mt-1">
               {bullets.map((bullet) => (
-                <li key={bullet.id}>
+                <li key={bullet.id} data-flip={bullet.id}>
                   <button
                     type="button"
                     id={`row-${bullet.id}`}
                     aria-pressed={selected === bullet.id}
                     onClick={() => onSelect(bullet.id)}
-                    className={`block min-h-11 w-full border-l-2 py-2 pl-4 text-left outline-offset-[-2px] [overflow-wrap:anywhere] split:min-h-0 ${selected === bullet.id ? "border-ink bg-ink pr-4 text-paper" : "border-line hover:border-ink"}`}
+                    className={`block min-h-11 w-full rounded-[4px] border-2 px-3 py-1.5 text-left transition-colors [overflow-wrap:anywhere] split:min-h-0 ${selected === bullet.id ? "border-thread bg-paper" : "border-transparent hover:bg-paper"}`}
                   >
                     {bullet.text || <em>Empty bullet</em>}
                   </button>
                 </li>
               ))}
-            </ul>
+            </Reorder>
             <TextButton
-              className="mt-2"
+              className="ml-3 mt-1"
               aria-label={`Add a bullet to ${itemTitle(item)}`}
               onClick={() => {
                 const bullet = newBullet(item.id);
@@ -201,17 +216,14 @@ function Overview({ items }: { items: AppState["items"] }) {
   const unused = Object.values(items).filter((item) => item.kind === "bullet" && !item.deletedAt && !usedIn(versions, item.id).length).length;
   const bullets = bulletCount(items);
   return (
-    <div className="hidden h-full flex-col justify-between px-10 pb-12 split:flex">
-      <div className="flex min-h-[76px] items-center justify-end">
-        <SaveNote />
-      </div>
-      <div>
-        <p className="display text-[clamp(120px,15vw,220px)]">{bullets}</p>
-        <p className="mt-4 text-[20px]">{bullets === 1 ? "bullet" : "bullets"} in your library</p>
-        <p className="mt-2 max-w-[40ch] text-fog">
-          {bullets === 0 ? "Add a job or a project, then write bullets for it." : unused ? `${unused} ${unused === 1 ? "is" : "are"} not on any resume yet. Choose an item to edit it.` : "Every one is on at least one resume. Choose an item to edit it."}
-        </p>
-      </div>
+    <div className="split:pt-[124px]">
+      <p className="display text-[120px]">
+        <CountUp value={bullets} />
+      </p>
+      <p className="mt-3 text-[19px] font-semibold">{bullets === 1 ? "bullet" : "bullets"} in your library</p>
+      <p className="mt-2 max-w-[38ch] text-mist">
+        {bullets === 0 ? "Add a job or a project, then write bullets for it." : unused ? `${unused} ${unused === 1 ? "is" : "are"} not on any resume yet. Choose an item to edit it.` : "Every one is on at least one resume. Choose an item to edit it."}
+      </p>
     </div>
   );
 }

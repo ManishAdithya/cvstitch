@@ -88,6 +88,9 @@ export function itemTitle(item: LibraryItem): string {
   }
 }
 
+/** Bullets chosen on a resume, not counting switched-off items. */
+export const chosenBullets = (version: Version) => LIST_KINDS.flatMap((kind) => version.lists[kind]).reduce((sum, id) => sum + (version.bullets[id]?.length ?? 0), 0);
+
 export const joinText = (parts: string[], separator: string) => parts.filter((p) => p.trim()).join(separator);
 export const dateRange = (item: { start: string; end: string }) => joinText([item.start, item.end], " – ");
 

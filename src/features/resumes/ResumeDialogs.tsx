@@ -49,7 +49,7 @@ export function VersionDialog({ version, onClose }: { version?: Version; onClose
         <Field label="Role" value={role} onChange={setRole} />
         {!version && (
           <fieldset>
-            <legend className="text-[14px] font-medium text-mute">Start with</legend>
+            <legend className="text-[14px] font-semibold">Start with</legend>
             {(
               [
                 ["everything", "Everything in your library, then remove what you don't need"],

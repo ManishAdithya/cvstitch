@@ -14,7 +14,9 @@ export type SaveStatus =
   /** Storage could not be opened at all, so nothing is saved in this session. */
   | "unavailable";
 
+/** Groups keystrokes into one write. Every other change is written at once. */
 const SAVE_DELAY = 250;
+const isTyping = (action: Action) => action.type === "item/update" || action.type === "version/override";
 
 /**
  * Holds the data in memory and mirrors it to IndexedDB.
@@ -80,7 +82,9 @@ class AppStore {
     if (this.db) {
       if (this.status === "saved") this.status = "saving";
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => void this.save(), SAVE_DELAY);
+      // Waiting would leave a moment in which closing the tab relies on the browser's closing events.
+      if (isTyping(action)) this.timer = setTimeout(() => void this.save(), SAVE_DELAY);
+      else void this.save();
     }
     this.emit();
   };

@@ -1,4 +1,5 @@
 import { Fragment, memo } from "react";
+import type { Id } from "@/domain/types";
 import type { ResumeDocument, ResumeSection, TextLink } from "@/domain/resolveResume";
 
 const Linked = ({ link }: { link: TextLink }) => (link.href ? <a href={link.href}>{link.text}</a> : link.text);
@@ -8,7 +9,7 @@ const Linked = ({ link }: { link: TextLink }) => (link.href ? <a href={link.href
  * data-keep marks a heading that must stay with the block after it.
  * Overflow detection reads the same markers that the print styles use.
  */
-export const Resume = memo(function Resume({ doc }: { doc: ResumeDocument }) {
+export const Resume = memo(function Resume({ doc, active }: { doc: ResumeDocument; active?: Id }) {
   return (
     <article className="resume">
       {doc.name && <h1 data-block="">{doc.name}</h1>}
@@ -29,14 +30,14 @@ export const Resume = memo(function Resume({ doc }: { doc: ResumeDocument }) {
           <h2 data-block="" data-keep="">
             {section.title}
           </h2>
-          <SectionBody section={section} />
+          <SectionBody section={section} active={active} />
         </section>
       ))}
     </article>
   );
 });
 
-function SectionBody({ section }: { section: ResumeSection }) {
+function SectionBody({ section, active }: { section: ResumeSection; active?: Id }) {
   if (section.text) return <p data-block="">{section.text}</p>;
   if (section.groups.length)
     return (
@@ -69,7 +70,7 @@ function SectionBody({ section }: { section: ResumeSection }) {
           {entry.bullets.length > 0 && (
             <ul>
               {entry.bullets.map((bullet) => (
-                <li key={bullet.id} data-block="">
+                <li key={bullet.id} data-block="" data-bullet={bullet.id} data-active={bullet.id === active ? "" : undefined}>
                   {bullet.text}
                 </li>
               ))}

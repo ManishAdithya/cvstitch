@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { EditorPage } from "@/features/versions/EditorPage";
+import { EditorPage } from "@/features/editor/EditorPage";
 
 export const metadata: Metadata = { title: "Edit resume" };
 
