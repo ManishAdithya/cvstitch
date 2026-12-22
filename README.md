@@ -2,6 +2,8 @@
 
 Keep one library of your experience and build a tailored, one-page resume from it for every job.
 
+**Live site:** [cvstitch.vercel.app](https://cvstitch.vercel.app)
+
 **The problem.** Each application needs a slightly different resume. Copying files means every correction has to be repeated in every copy. In CVStitch, resumes point to shared library items, so one fix reaches all of them, and any resume can still use its own wording.
 
 There is no backend, account or AI service. Data stays in the browser's IndexedDB. All sample data is made up.
