@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { downloadBackup } from "@/features/backup/download";
+import { SafetyNotice } from "@/features/backup/SafetyNotice";
 import { store, useSaveStatus } from "@/state/store";
 import { ANNOUNCER_ID } from "./focus";
 
@@ -39,6 +40,7 @@ export function AppRoot({ children }: { children: ReactNode }) {
           </div>
         )}
       </div>
+      <SafetyNotice ready={status !== "loading" && !failed} />
       {status === "loading" && !landing ? (
         <div className="mat flex-1">
           <p className="p-10 text-mist">Opening your library…</p>

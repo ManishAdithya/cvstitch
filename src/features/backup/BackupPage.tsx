@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_BACKUP_BYTES, parseBackup } from "@/domain/backup";
 import { bulletCount, sortedVersions } from "@/domain/queries";
 import type { AppState } from "@/domain/types";
@@ -149,6 +149,10 @@ function Stored({ state }: { state: AppState }) {
     [Object.values(state.items).filter((item) => item.kind !== "bullet" && item.kind !== "profile" && !item.deletedAt).length, "library item", "library items"],
     [bulletCount(state.items), "bullet", "bullets"],
   ] as const;
+  const [kept, setKept] = useState<boolean>();
+  useEffect(() => {
+    void navigator.storage?.persisted?.().then(setKept, () => undefined);
+  }, []);
   return (
     <aside aria-label="What is stored">
       <dl>
@@ -161,6 +165,7 @@ function Stored({ state }: { state: AppState }) {
           </div>
         ))}
       </dl>
+      {kept !== undefined && <p className="mt-4 text-[15px] text-mist">{kept ? "This browser has agreed to keep your data, even if the device runs low on space." : "This browser may delete saved data if the device runs low on space, so keep a backup."}</p>}
     </aside>
   );
 }

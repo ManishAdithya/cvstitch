@@ -73,6 +73,8 @@ tests/          unit, e2e, performance
 
 **Dragging sections.** `useDragOrder` serves both the section list and the page. It uses pointer events and only shows where the section would land, so nothing is reordered or measured until the drop. The up and down buttons do the same from the keyboard. On a touch screen, dragging works from the handles in the list.
 
+**Backup reminder.** It appears after 20 saves or three days without a backup, and only when a page opens or a PDF has been exported, so the page never jumps while someone is typing. The rules are one pure function, `chooseNotice`.
+
 **Headings and spacing.** Both are optional fields on a resume, so data and backups saved before they existed still load.
 
 **Later features.** All changes pass through one pure function, which suits undo. `.tex` export and keyword matching can read the output of `resolveResume`.
@@ -98,6 +100,8 @@ tests/          unit, e2e, performance
 - The scissors on the landing page move only in browsers with scroll-driven animations. Elsewhere they stay still.
 - Accessibility was checked with axe and keyboard tests, not with a full screen reader session.
 - In the print window, keep the paper at A4 and margins at Default. Changing them changes the PDF.
+- Browsers can delete saved data: Safari after about a week of use without a visit, others when the device is nearly full. The app asks for permanent storage, reminds people to back up, and warns inside Safari and in-app browsers, but it cannot prevent the loss.
+- In-app browsers and Safari are recognised by their user agent, so a new one can be missed.
 - Data does not sync between devices. Clearing site data deletes it, so download backups.
 - If two tabs edit the same item at the same moment, the last save wins.
 - One resume template, and A4 only.

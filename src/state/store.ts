@@ -3,6 +3,7 @@ import { applyAction } from "@/domain/actions";
 import type { Action } from "@/domain/actions";
 import { EMPTY_STATE } from "@/domain/types";
 import type { AppState } from "@/domain/types";
+import { noteExisting, noteSave } from "./safety";
 import { openDatabase, readAll, writeChanges } from "@/storage/database";
 
 export type SaveStatus =
@@ -64,6 +65,7 @@ class AppStore {
       this.db = await openDatabase();
       this.state = this.saved = await readAll(this.db);
       this.status = "saved";
+      noteExisting(this.state);
     } catch {
       // Never write after a failed read: existing data we could not see might be overwritten.
       this.db = undefined;
@@ -99,6 +101,7 @@ class AppStore {
     try {
       await writeChanges(this.db, this.saved, target);
       this.saved = target;
+      noteSave(target);
       this.setStatus(this.state === target ? "saved" : "saving");
       this.channel?.postMessage("saved");
     } catch {
