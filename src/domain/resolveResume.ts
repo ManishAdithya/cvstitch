@@ -1,8 +1,9 @@
 import { displayUrl, linkIcon, mailHref, safeHref } from "./links";
 import type { LinkIcon } from "./links";
 import { dateRange, getProfile, joinText } from "./queries";
+import { idsOf, kindOf, sectionOrder, sectionTitle } from "./sections";
 import { GAP } from "./types";
-import type { AppState, Id, ListItem, ListKind, SectionKind, Version } from "./types";
+import type { AppState, ExtraField, Id, ListItem, ListKind, SectionKind, Version } from "./types";
 
 export interface TextLink {
   text: string;
@@ -36,17 +37,6 @@ export interface ResumeDocument {
   gap: number;
 }
 
-export const SECTION_TITLES: Record<SectionKind, string> = {
-  summary: "Profile",
-  experience: "Experience",
-  project: "Projects",
-  skill: "Skills",
-  education: "Education",
-  certification: "Certifications",
-};
-
-export const sectionTitle = (version: Version, kind: SectionKind) => version.titles?.[kind]?.trim() || SECTION_TITLES[kind];
-
 export function bulletText(state: AppState, version: Version, bulletId: Id): string {
   const bullet = state.items[bulletId];
   if (bullet?.kind !== "bullet") return "";
@@ -54,9 +44,9 @@ export function bulletText(state: AppState, version: Version, bulletId: Id): str
 }
 
 function included(state: AppState, version: Version, kind: ListKind): ListItem[] {
-  return version.lists[kind].flatMap((id) => {
+  return idsOf(version, kind).flatMap((id) => {
     const item = state.items[id];
-    return item && !item.deletedAt && item.kind === kind ? [item as ListItem] : [];
+    return item && !item.deletedAt && kindOf(item) === kind ? [item as ListItem] : [];
   });
 }
 
@@ -66,6 +56,9 @@ function resolveBullets(state: AppState, version: Version, parentId: Id) {
     return text ? [{ id, text }] : [];
   });
 }
+
+/** "Grade: 9.1", or only the value when it has no label. */
+const extraTexts = (extra: ExtraField[] = []) => extra.filter((field) => field.value.trim()).map((field) => joinText([field.label.trim(), field.value.trim()], ": "));
 
 function toEntry(state: AppState, version: Version, item: ListItem): ResumeEntry | undefined {
   const links = (...urls: (string | undefined)[]): TextLink[] => urls.flatMap((url) => (url?.trim() ? [{ text: displayUrl(url), href: safeHref(url) }] : []));
@@ -79,15 +72,19 @@ function toEntry(state: AppState, version: Version, item: ListItem): ResumeEntry
       entry = make(item.name, item.tech, { links: links(item.url, item.website), bullets: resolveBullets(state, version, item.id) });
       break;
     case "education":
-      entry = make(joinText([item.qualification, item.institution], ", "), dateRange(item), { detail: item.detail.trim() || undefined });
+      entry = make(joinText([item.qualification, item.institution], ", "), dateRange(item), { detail: item.detail.trim() });
       break;
     case "certification":
       entry = make(joinText([item.name, item.issuer], ", "), item.year, { links: links(item.url) });
       break;
+    case "own":
+      entry = make(joinText([item.title, item.detail], ", "), item.date, { links: links(item.url), bullets: resolveBullets(state, version, item.id) });
+      break;
     case "skill":
       return undefined;
   }
-  return entry.title.trim() || entry.aside.trim() || entry.bullets.length ? entry : undefined;
+  entry.detail = joinText([entry.detail ?? "", ...extraTexts(item.extra)], "  |  ") || undefined;
+  return entry.title.trim() || entry.aside.trim() || entry.detail || entry.bullets.length ? entry : undefined;
 }
 
 export function resolveResume(state: AppState, version: Version): ResumeDocument {
@@ -97,14 +94,15 @@ export function resolveResume(state: AppState, version: Version): ResumeDocument
   if (profile) {
     for (const text of [profile.headline, profile.location, profile.phone]) if (text.trim()) contact.push({ text: text.trim() });
     if (profile.email.trim()) contact.push({ text: profile.email.trim(), href: mailHref(profile.email) });
+    for (const text of extraTexts(profile.extra)) contact.push({ text });
     for (const link of profile.links) {
       const text = link.label.trim() || displayUrl(link.url);
       if (text) links.push({ text, href: safeHref(link.url), icon: linkIcon(link.url) });
     }
   }
   const sections: ResumeSection[] = [];
-  for (const kind of version.sectionOrder) {
-    const section: ResumeSection = { kind, title: sectionTitle(version, kind), entries: [], groups: [] };
+  for (const kind of sectionOrder(state.items, version)) {
+    const section: ResumeSection = { kind, title: sectionTitle(state.items, version, kind), entries: [], groups: [] };
     if (kind === "summary") {
       section.text = version.showSummary ? profile?.summary.trim() : "";
       if (section.text) sections.push(section);

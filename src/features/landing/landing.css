@@ -1,0 +1,207 @@
+/* Three finished resumes that fan out as they come into view. */
+.fan {
+  position: relative;
+  aspect-ratio: 1.08;
+  perspective: 1800px;
+}
+.fan-tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(52deg) rotateZ(-30deg);
+}
+.fan-page {
+  position: absolute;
+  left: 27%;
+  top: 9%;
+  width: 46%;
+  transform: translate3d(calc(var(--n) * 22%), calc(var(--n) * -7%), calc(var(--n) * 96px));
+  transition: transform 700ms var(--ease-settle);
+}
+.fan:hover .fan-page {
+  transform: translate3d(calc(var(--n) * 30%), calc(var(--n) * -10%), calc(var(--n) * 130px));
+}
+@supports (animation-timeline: view()) {
+  .fan-tilt {
+    animation: fan-turn linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 55%;
+  }
+}
+@keyframes fan-turn {
+  from {
+    transform: translateY(30%) rotateX(74deg) rotateZ(-78deg);
+  }
+}
+
+/* The planes fly in once their paper has loaded. */
+.planes {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translate(-6%, 9%);
+  transition:
+    opacity 600ms,
+    transform 1500ms var(--ease-settle);
+}
+.planes[data-ready],
+.planes:has(> span) {
+  opacity: 1;
+  transform: none;
+}
+.planes > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Shown instead when the browser cannot draw in 3D. */
+.planes > span {
+  position: absolute;
+  inset: 8% 6% 8% auto;
+  aspect-ratio: 210 / 297;
+  background-size: cover;
+}
+
+/*
+ * From one section to the next. The section that is leaving shrinks back like a sheet put down on a
+ * desk, and the next one is laid over it, each in its own way. Scrolling drives it, so it runs
+ * backwards too. Without scroll-driven animations the sections simply follow each other.
+ */
+.sheet {
+  position: relative;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .under {
+      --lap: 20vh;
+      padding-bottom: var(--lap);
+      transform-origin: 50% 100%;
+      animation: put-down linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+    .sheet {
+      margin-top: -20vh;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 62%;
+    }
+    .sheet-left {
+      animation-name: cut-left, put-down;
+    }
+    .sheet-right {
+      animation-name: cut-right, put-down;
+    }
+    .sheet-flip {
+      transform-origin: 50% 0;
+      animation-name: flip-over, put-down;
+    }
+    .sheet.under {
+      animation-timeline: view(), view();
+      animation-range:
+        entry 0% entry 62%,
+        exit 0% exit 100%;
+    }
+    .sheet-open {
+      animation-name: unfold;
+    }
+  }
+}
+@keyframes put-down {
+  to {
+    scale: 0.9;
+    border-radius: 48px;
+  }
+}
+/* Laid down corner first. */
+@keyframes cut-left {
+  from {
+    clip-path: polygon(0 20vh, 100% 0, 100% 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+@keyframes cut-right {
+  from {
+    clip-path: polygon(0 0, 100% 20vh, 100% 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+}
+/* Turned over from the top edge, like a page in a notepad. */
+@keyframes flip-over {
+  from {
+    transform: perspective(1500px) rotateX(-62deg);
+  }
+  to {
+    transform: perspective(1500px) rotateX(0deg);
+  }
+}
+/* Opened out from a folded point, like the nose of the plane. */
+@keyframes unfold {
+  from {
+    clip-path: polygon(50% 0, 50% 0, 100% 60vh, 100% 100%, 0 100%, 0 60vh);
+  }
+  to {
+    clip-path: polygon(0 0, 100% 0, 100% 0, 100% 100%, 0 100%, 0 0);
+  }
+}
+
+/* The demo video, with a paper button that takes off when it is pointed at. */
+.film {
+  position: relative;
+  overflow: hidden;
+  border-radius: clamp(12px, 2vw, 28px);
+  background: var(--color-blue);
+  box-shadow: 0 40px 70px -34px rgb(16 23 42 / 0.7);
+}
+.film video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.film button {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(14px, 3vw, 40px);
+  color: var(--color-ink);
+  outline-offset: -8px;
+  --focus: #fff;
+}
+.film button span {
+  position: relative;
+  z-index: 1;
+  border-radius: 99px;
+  background: var(--color-paper);
+  padding: 0.55em 1.5em 0.55em 3.3em;
+  font-size: clamp(17px, 2vw, 26px);
+  font-weight: 800;
+  transition:
+    background-color 250ms,
+    color 250ms;
+}
+.film button svg {
+  position: absolute;
+  z-index: 2;
+  width: clamp(24px, 2.6vw, 38px);
+  margin: 0 0 clamp(11px, 1.15vw, 15px) clamp(16px, 1.7vw, 26px);
+  fill: currentColor;
+  transition: transform 700ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+@media (hover: hover) {
+  .film button:hover span {
+    background: #a3452e;
+    color: #fff;
+  }
+  .film button:hover svg {
+    fill: #fff;
+    transform: translate(12px, -10px) rotate(-10deg) scale(1.15);
+  }
+}

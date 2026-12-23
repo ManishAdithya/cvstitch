@@ -63,10 +63,10 @@ export function Thread({ bulletId, revision, settle = SETTLE, className = "" }: 
   }, [bulletId, revision, settle]);
 
   return (
-    <svg ref={svg} aria-hidden="true" data-testid="thread" className={`sew pointer-events-none fixed inset-0 z-10 h-full w-full max-desk:hidden ${className}`} style={{ visibility: "hidden" }}>
-      <path fill="none" stroke="var(--color-thread)" strokeWidth="3" strokeDasharray="9 5" />
-      <circle r="5" fill="var(--color-thread)" />
-      <circle r="5" fill="var(--color-thread)" />
+    <svg ref={svg} aria-hidden="true" data-testid="thread" className={`trace pointer-events-none fixed inset-0 z-10 h-full w-full max-desk:hidden ${className}`} style={{ visibility: "hidden" }}>
+      <path fill="none" stroke="var(--color-accent)" strokeWidth="2.5" />
+      <circle r="5" fill="var(--color-accent)" />
+      <circle r="5" fill="var(--color-accent)" />
     </svg>
   );
 }

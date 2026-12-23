@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { openSample } from "../support/app";
 
 test("always shows whole resumes, at every window size", async ({ page }) => {
@@ -9,7 +10,7 @@ test("always shows whole resumes, at every window size", async ({ page }) => {
     const cropped = await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise((resolve) => setTimeout(resolve, 400));
-      document.getAnimations().forEach((animation) => animation.finish());
+      document.getAnimations().forEach((animation) => animation.effect?.getComputedTiming().endTime !== Infinity && animation.finish());
       return [...document.querySelectorAll<HTMLElement>(".resume")].flatMap((sheet, i) => {
         const box = sheet.getBoundingClientRect();
         const text = [...sheet.querySelectorAll("[data-block]")].at(-1)!.getBoundingClientRect().bottom;
@@ -26,15 +27,61 @@ test("always shows whole resumes, at every window size", async ({ page }) => {
   }
 });
 
-test("switches the example resume and leaves no copies behind", async ({ page }) => {
+/** Puts one step of the story in the middle of the window and waits until the resume beside it has settled. */
+const showStep = async (page: Page, index: number) => {
+  await page.locator("[data-step]").nth(index).evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    window.scrollTo(0, scrollY + box.top + box.height / 2 - innerHeight / 2);
+  });
+  await page.waitForTimeout(2500);
+};
+const planes = (page: Page) => page.getByTestId("planes");
+const ready = (page: Page) => expect(planes(page)).toHaveAttribute("data-ready", "");
+
+test("unfolds the paper plane into a flat resume and folds it up again while scrolling", async ({ page }) => {
   await page.goto("/");
-  const example = page.locator("main .resume").first();
-  await expect(example.locator(".entry h3")).toHaveCount(9);
+  await ready(page);
+  await expect(planes(page)).toHaveAttribute("data-fold", "1.00");
+  for (const [step, fold] of [[1, "0.00"], [2, "0.00"], [3, "1.00"], [1, "0.00"]] as const) {
+    await showStep(page, step);
+    await expect(planes(page)).toHaveAttribute("data-fold", fold);
+  }
+});
+
+test("switches the example resume", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await showStep(page, 2);
+  await expect(planes(page)).toHaveAttribute("data-print", "0");
   await page.getByRole("button", { name: /^VISA/ }).click();
   await expect(page.getByRole("button", { name: /^VISA/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(example.getByText("Gridnotes")).toBeVisible();
-  await expect(example.locator("[data-ghost]")).toHaveCount(0);
-  await expect(example.locator(".entry h3")).toHaveCount(6);
+  await expect(planes(page)).toHaveAttribute("data-print", "2");
+});
+
+test("shows a plain picture of the resume when the browser cannot draw in 3D", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto("/");
+  await expect(planes(page).locator("span")).toHaveCSS("background-image", /google\.png/);
+  await page.getByRole("button", { name: /^VISA/ }).click();
+  await expect(planes(page).locator("span")).toHaveCSS("background-image", /visa\.png/);
+});
+
+test("leaves no long empty stretch between sections", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    // The empty space from the end of one step's words to the start of the next one's.
+    const gaps = await page.locator("[data-step]").evaluateAll((steps) => {
+      const words = steps.map((step) => (step.matches("li") ? step.firstElementChild! : step)).map((node) => {
+        const all = [...node.querySelectorAll("h1, h3, p, button, a")].map((child) => child.getBoundingClientRect());
+        return { top: Math.min(...all.map((box) => box.top)), bottom: Math.max(...all.map((box) => box.bottom)) };
+      });
+      return words.slice(2).map((box, i) => box.top - words[i + 1]!.bottom);
+    });
+    gaps.forEach((gap) => expect(gap).toBeLessThan(height * 0.55));
+  }
 });
 
 test("corrects every example that follows the library, and saves nothing", async ({ page }) => {
@@ -57,15 +104,12 @@ test("shows what fits as projects are switched off and on", async ({ page }) => 
   await expect(demo.getByRole("status")).toHaveText(/lines over/);
 });
 
-test("offers sample data without replacing real work", async ({ page }) => {
-  await openSample(page);
-  await page.getByRole("button", { name: "Delete General" }).click();
-  await page.getByRole("button", { name: "Delete resume" }).click();
-  await page.goto("/");
-  await page.getByRole("button", { name: "See an example first" }).click();
-  await expect(page.getByRole("heading", { name: "My resumes" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^General/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /^Google/ })).toHaveCount(1);
+test("never puts examples in the app", async ({ page }) => {
+  await page.goto("/resumes");
+  await expect(page.getByRole("heading", { name: "No resumes yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /example|sample/i })).toHaveCount(0);
+  await page.goto("/library?kind=experience");
+  await expect(page.getByRole("heading", { name: "No experience yet" })).toBeVisible();
 });
 
 test("measures correctly while lines are still moving", async ({ page }) => {
@@ -90,32 +134,27 @@ test("measures correctly while lines are still moving", async ({ page }) => {
 test("stays still when reduced motion is requested", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await ready(page);
   await page.getByRole("button", { name: /^VISA/ }).click();
+  await expect(planes(page)).toHaveAttribute("data-print", "2");
   await page.getByRole("region", { name: "Good to know" }).scrollIntoViewIfNeeded();
   const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().duration) > 10).map((a) => (a as CSSAnimation).animationName ?? "scripted"));
   expect(moving).toEqual([]);
+  await expect(planes(page)).toHaveAttribute("data-fold", "1.00");
 });
 
-test("the guide lines that follow the mouse show on white as well as on the mat", async ({ page }) => {
+test("plays the demo video only when asked", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => request.url().includes("demo.mp4") && asked.push(request.url()));
   await page.goto("/");
-  /** The strongest difference in brightness along a short strip across the vertical line. */
-  const contrastAt = async (x: number, y: number) => {
-    await page.mouse.move(x, y);
-    await page.waitForTimeout(500);
-    const png = (await page.screenshot({ clip: { x: x - 8, y: y - 30, width: 16, height: 1 } })).toString("base64");
-    return page.evaluate(async (data) => {
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-      const context = new OffscreenCanvas(16, 1).getContext("2d")!;
-      context.drawImage(image, 0, 0);
-      const { data: pixels } = context.getImageData(0, 0, 16, 1);
-      const light = Array.from({ length: 16 }, (_, i) => (pixels[i * 4]! + pixels[i * 4 + 1]! + pixels[i * 4 + 2]!) / 3);
-      return Math.max(...light) - Math.min(...light);
-    }, png);
-  };
-  const steps = page.getByRole("region", { name: "How it works" });
-  await steps.scrollIntoViewIfNeeded();
-  await steps.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top + scrollY - 100));
-  await page.waitForTimeout(1200);
-  // Beside the heading, where the section is plain white.
-  expect(await contrastAt(1100, 220)).toBeGreaterThan(50);
+  await page.locator("#demo").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+  await page.getByRole("button", { name: "Play the demo video" }).click();
+  const video = page.locator("#demo video");
+  await expect(video).toHaveAttribute("controls", "");
+  expect(asked.length).toBeGreaterThan(0);
+  const error = await video.evaluate((node: HTMLVideoElement) => node.error?.code ?? 0);
+  // The test browser has no H.264, so it may refuse to decode the file (4) but must have asked for it.
+  expect([0, 4]).toContain(error);
 });

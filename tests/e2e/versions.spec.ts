@@ -3,7 +3,7 @@ import { openSample, openTab, openVersion, preview, saved } from "../support/app
 
 test("starts from the landing page, builds a resume and keeps it after a reload", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make the right resume for every job.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Send the right resume.");
   await page.getByRole("link", { name: "Start a resume" }).first().click();
   await page.getByRole("button", { name: "Create resume" }).click();
   await expect(page.getByText("Give this resume a name")).toBeVisible();
@@ -38,8 +38,8 @@ test("adds, edits and deletes in the library", async ({ page }) => {
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Knitting" }).click();
   await page.getByLabel("Skill", { exact: true }).fill("Weaving");
-  await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("No skills yet")).toBeVisible();
 });
 
@@ -98,7 +98,7 @@ test("renames, duplicates and deletes", async ({ page }) => {
   await page.getByRole("button", { name: "Save name" }).click();
   await page.getByRole("button", { name: "Duplicate" }).click();
   await expect(page.getByRole("heading", { name: "Everything copy" })).toBeVisible();
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Delete resume" }).click();
   await expect(page.getByRole("heading", { name: "My resumes" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Everything/ })).toHaveCount(1);
@@ -126,10 +126,10 @@ test("shows deleted items in the resumes that used them, and restores them", asy
   await openSample(page);
   await page.goto("/library?kind=project");
   await page.getByRole("button", { name: /^Opsboard/ }).click();
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("It is used in Google, Microsoft, General.");
-  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("link", { name: "My resumes" }).click();
   await openVersion(page, "Google");
   await expect(preview(page).getByText("Opsboard")).toHaveCount(0);

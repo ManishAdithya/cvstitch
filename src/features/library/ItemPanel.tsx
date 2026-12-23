@@ -5,7 +5,8 @@ import { useState } from "react";
 import { newBullet, newId } from "@/domain/factory";
 import { safeHref } from "@/domain/links";
 import { isBlank, itemTitle, liveBullets, usedIn } from "@/domain/queries";
-import type { Id, LibraryItem, Profile } from "@/domain/types";
+import { hasBullets } from "@/domain/sections";
+import type { ExtraField, Id, LibraryItem, Profile } from "@/domain/types";
 import { dispatch, store, useApp } from "@/state/store";
 import { Button, Field, TextButton } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
@@ -19,7 +20,9 @@ interface FieldSpec {
   type?: string;
 }
 
-const FIELDS: Record<LibraryItem["kind"], FieldSpec[]> = {
+type Editable = Exclude<LibraryItem, { kind: "settings" }>;
+
+const FIELDS: Record<Editable["kind"], FieldSpec[]> = {
   profile: [
     { key: "name", label: "Full name" },
     { key: "headline", label: "Headline", hint: "Such as Frontend Engineer" },
@@ -57,23 +60,30 @@ const FIELDS: Record<LibraryItem["kind"], FieldSpec[]> = {
     { key: "year", label: "Year" },
     { key: "url", label: "Link", type: "url" },
   ],
+  own: [
+    { key: "title", label: "Title", hint: "Such as an award, a language or a role" },
+    { key: "detail", label: "Detail", hint: "Such as who gave it, or your level" },
+    { key: "date", label: "Date" },
+    { key: "url", label: "Link", type: "url" },
+  ],
   bullet: [{ key: "text", label: "Bullet", multiline: true, hint: "What did you do, and what changed because of it?" }],
 };
 
-const HEADINGS: Record<LibraryItem["kind"], string> = {
+const HEADINGS: Record<Editable["kind"], string> = {
   profile: "Your details",
   experience: "Job",
   project: "Project",
   skill: "Skill",
   education: "Education",
   certification: "Certification",
+  own: "Entry",
   bullet: "Bullet",
 };
 
 const linkError = (url: string) => (url.trim() && !safeHref(url) ? "This doesn't look like a web address, so it won't be clickable." : undefined);
 
 interface Props {
-  item: LibraryItem;
+  item: Editable;
   onClose?: () => void;
   onSelect?: (id: Id) => void;
   onAddAnother?: () => void;
@@ -123,6 +133,7 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
         {onClose && <PanelHeading title={HEADINGS.profile} onDone={onClose} />}
         <div className="grid gap-x-6 gap-y-5 @lg:grid-cols-2">
           {fields}
+          <ExtraFields item={item} extra={item.extra} hint="Shown with your contact details, such as Nationality or Notice period." />
           <ProfileLinks profile={item} />
         </div>
       </div>
@@ -132,9 +143,12 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
     <div onKeyDown={(event) => event.key === "Escape" && !deleting && done()}>
       <PanelHeading title={HEADINGS[item.kind]} detail={parent && itemTitle(parent)} onDone={done} />
       <div>
-        <div className="grid grid-cols-1 gap-y-5">{fields}</div>
+        <div className="grid grid-cols-1 gap-y-5">
+          {fields}
+          {item.kind !== "skill" && item.kind !== "bullet" && <ExtraFields item={item} extra={item.extra} hint="Shown under the heading, such as Team size or Award." />}
+        </div>
         <div className="mt-4 flex flex-wrap gap-x-6">
-          {(item.kind === "experience" || item.kind === "project") && (
+          {hasBullets(item) && (
             <TextButton
               onClick={() => {
                 const bullet = newBullet(item.id);
@@ -165,7 +179,7 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
                 <Link href={`/edit?v=${version.id}`} className="flex min-h-11 items-center underline-offset-4 [overflow-wrap:anywhere] hover:underline">
                   {version.name}
                 </Link>
-                {item.id in version.overrides && <span className="text-[14px] text-sage">Has its own wording</span>}
+                {item.id in version.overrides && <span className="text-[14px] text-quiet">Has its own wording</span>}
               </li>
             ))}
           </ul>
@@ -205,10 +219,42 @@ function PanelHeading({ title, detail, onDone }: { title: string; detail?: strin
     <div className="mb-5 flex items-start justify-between gap-4">
       <div className="min-w-0 pt-1.5">
         <h2 className="heading text-[24px]">{title}</h2>
-        {detail && <p className="mt-1 text-[15px] text-sage [overflow-wrap:anywhere]">{detail}</p>}
+        {detail && <p className="mt-1 text-[15px] text-quiet [overflow-wrap:anywhere]">{detail}</p>}
       </div>
       <Button onClick={onDone}>Done</Button>
     </div>
+  );
+}
+
+/** Fields the person makes up themselves: a name for the field and what goes in it. */
+function ExtraFields({ item, extra = [], hint }: { item: Editable; extra?: ExtraField[]; hint: string }) {
+  const [added, setAdded] = useState<Id>();
+  const save = (next: ExtraField[]) => dispatch({ type: "item/update", id: item.id, patch: { extra: next } });
+  const change = (id: Id, patch: Partial<ExtraField>) => save(extra.map((field) => (field.id === id ? { ...field, ...patch } : field)));
+  return (
+    <section aria-label="Added fields" className="col-span-full">
+      <ul>
+        {extra.map((field) => (
+          <li key={field.id} className="appear mb-4 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 rounded-[8px] bg-tint p-3">
+            <Field autoFocus={added === field.id} label="Field name" value={field.label} onChange={(label) => change(field.id, { label })} />
+            <Field label="Text" value={field.value} onChange={(value) => change(field.id, { value })} />
+            <TextButton className="col-span-2 justify-self-start" aria-label={`Remove field ${field.label || "without a name"}`} onClick={() => save(extra.filter((other) => other.id !== field.id))}>
+              Remove field
+            </TextButton>
+          </li>
+        ))}
+      </ul>
+      <TextButton
+        onClick={() => {
+          const id = newId();
+          setAdded(id);
+          save([...extra, { id, label: "", value: "" }]);
+        }}
+      >
+        Add a field
+      </TextButton>
+      <p className="text-[14px] text-quiet">{hint}</p>
+    </section>
   );
 }
 

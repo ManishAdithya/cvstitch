@@ -57,7 +57,7 @@ export function VersionDialog({ version, onClose }: { version?: Version; onClose
               ] as const
             ).map(([value, label]) => (
               <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3">
-                <input type="radio" name="include" className="size-5 accent-ink" checked={include === value} onChange={() => setInclude(value)} />
+                <input type="radio" name="include" className="size-5 flex-none accent-blue" checked={include === value} onChange={() => setInclude(value)} />
                 {label}
               </label>
             ))}

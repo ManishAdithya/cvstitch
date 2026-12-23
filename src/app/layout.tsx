@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Schibsted_Grotesk } from "next/font/google";
+import { Archivo } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppRoot } from "@/ui/AppRoot";
 import "./globals.css";
 import "@/resume/resume.css";
 
-const body = Schibsted_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-schibsted" });
+const body = Archivo({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-archivo" });
 
 // Fixed-weight Source Serif 4 files. Google serves it as a variable font, which Chromium
 // embeds in PDFs as Type 3, a format that some resume parsers read badly.
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   title: { default: "CVStitch", template: "%s · CVStitch" },
   description: "Write your experience once, pick what suits each job, and save a clean one-page resume as a PDF. Free, with no sign-up.",
 };
-export const viewport: Viewport = { themeColor: "#0a3633" };
+export const viewport: Viewport = { themeColor: "#1a2945" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -96,8 +96,8 @@ export function Preview({ doc, active, onOverflow, onPlace }: Props) {
           {drag && (
             <>
               {/* Lifts the line itself, without rendering the resume again on every move. */}
-              <style>{`.arranging [data-drag-id="${CSS.escape(drag.id)}"] { position: relative; z-index: 2; transform: translateY(${drag.by / scale}px); background: rgb(255 255 255 / 0.94); outline: 1.5pt solid var(--color-thread) !important; }`}</style>
-              <div aria-hidden="true" className="pointer-events-none absolute -inset-x-2 z-[3] h-0.5 bg-thread transition-[top] duration-150" style={{ top: drag.line - 1 }} />
+              <style>{`.arranging [data-drag-id="${CSS.escape(drag.id)}"] { position: relative; z-index: 2; transform: translateY(${drag.by / scale}px); background: rgb(255 255 255 / 0.94); outline: 1.5pt solid var(--color-blue) !important; }`}</style>
+              <div aria-hidden="true" className="pointer-events-none absolute -inset-x-2 z-[3] h-0.5 bg-blue transition-[top] duration-150" style={{ top: drag.line - 1 }} />
             </>
           )}
           {overflow.lines > 0 && (

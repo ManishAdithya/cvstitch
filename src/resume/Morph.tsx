@@ -57,7 +57,7 @@ export class Morph extends Component<Props> {
     let added = 0;
     for (const [key, { node, top }] of after) {
       const old = before.get(key);
-      if (!old) node.animate([{ opacity: 0, transform: "translateX(-28px)", backgroundColor: "#ffd2c6" }, { opacity: 1, transform: "none", backgroundColor: "#ffd2c6", offset: 0.45 }, {}], { duration: 900, delay: 120 + Math.min(added++, 10) * 45, easing: EASE, fill: "backwards" });
+      if (!old) node.animate([{ opacity: 0, transform: "translateX(-28px)", backgroundColor: "#dbe2ee" }, { opacity: 1, transform: "none", backgroundColor: "#dbe2ee", offset: 0.45 }, {}], { duration: 900, delay: 120 + Math.min(added++, 10) * 45, easing: EASE, fill: "backwards" });
       else if (Math.abs(old.top - top) > 0.5) node.animate([{ transform: `translateY(${old.top - top}px)` }, { transform: "none" }], { duration: 480, easing: EASE });
     }
     for (const [key, old] of before) if (!after.has(key)) this.drop(sheet, old);

@@ -1,7 +1,7 @@
 import { newBullet, newId, newItem, newProfile } from "./factory";
 import { displayUrl, safeHref } from "./links";
 import { LIST_KINDS, SECTION_KINDS } from "./types";
-import type { AppState, Certification, Education, Experience, Id, LibraryItem, ListKind, Profile, Project, SectionKind, Skill, Version } from "./types";
+import type { AppState, Certification, Education, Experience, Id, LibraryItem, Profile, Project, SectionKind, Skill, Version } from "./types";
 
 type Fields<T> = Omit<T, "id" | "kind" | "createdAt" | "deletedAt">;
 export type JobDraft = Fields<Experience> & { bullets: string[] };
@@ -328,11 +328,11 @@ export function draftToState(draft: ResumeDraft, resumeName?: string): AppState 
   const lists: Version["lists"] = { experience: [], project: [], skill: [], education: [], certification: [] };
   const bullets: Version["bullets"] = {};
   const { links, ...details } = draft.profile;
-  if (links.length || Object.values(details).some((value) => value.trim())) {
+  if (links.length || Object.values(details).some((value) => typeof value === "string" && value.trim())) {
     const profile = newProfile();
     items[profile.id] = { ...profile, ...details, links: links.filter((url) => url.trim()).map((url) => ({ id: newId(), label: "", url: displayUrl(url) })) };
   }
-  for (const kind of LIST_KINDS as readonly ListKind[]) {
+  for (const kind of LIST_KINDS) {
     for (const { bullets: texts = [], ...fields } of draft[kind] as (Record<string, unknown> & { bullets?: string[] })[]) {
       const kept = texts.map((text) => text.trim()).filter(Boolean);
       if (!kept.length && Object.values(fields).every((value) => !String(value ?? "").trim())) continue;

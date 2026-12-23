@@ -1,6 +1,6 @@
 import type { Action } from "./actions";
 import { itemTitle } from "./queries";
-import { SECTION_TITLES } from "./resolveResume";
+import { libraryTitle } from "./sections";
 import type { AppState, Id } from "./types";
 
 export interface Step {
@@ -64,9 +64,9 @@ export function describeAction(state: AppState, action: Action): string {
       return `removed ${item(action.itemId)}`;
     case "version/moveSection":
     case "version/placeSection":
-      return `moved ${SECTION_TITLES[action.section]}`;
+      return `moved ${libraryTitle(state.items, action.section)}`;
     case "version/renameSection":
-      return `renamed the ${SECTION_TITLES[action.section]} heading`;
+      return `renamed the ${libraryTitle(state.items, action.section)} heading`;
     case "version/setGap":
       return "changed the space between sections";
     case "version/setJob":
@@ -82,7 +82,9 @@ export function describeAction(state: AppState, action: Action): string {
     case "version/resetOverride":
       return `reset ${item(action.bulletId)}`;
     case "state/replace":
-      return "replaced everything";
+      return action.did ?? "replaced everything";
+    case "library/sections":
+      return action.did;
     case "state/add":
       return "imported data";
   }
@@ -99,6 +101,8 @@ export function keyOf(action: Action): string {
     case "version/setGap":
     case "version/setJob":
       return `${action.type}:${action.id}`;
+    case "library/sections":
+      return action.did.startsWith("renamed") ? action.type : "";
     default:
       return "";
   }

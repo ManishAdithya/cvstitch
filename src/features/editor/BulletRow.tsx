@@ -45,7 +45,7 @@ export const BulletRow = memo(function BulletRow({ versionId, parentId, bulletId
     style: by === undefined ? undefined : { transform: `translateY(${by}px)` },
   };
   const held = by === undefined ? "" : HELD;
-  const grip = on && count > 1 && <Grip className="absolute -left-4 top-0 w-4 text-sage desk:h-9" />;
+  const grip = on && count > 1 && <Grip className="absolute -left-4 top-0 w-4 text-quiet desk:h-9" />;
   const check = (
     <span className="grid h-11 place-items-center desk:h-9">
       <input
@@ -63,7 +63,7 @@ export const BulletRow = memo(function BulletRow({ versionId, parentId, bulletId
   );
   if (open)
     return (
-      <li {...lift} data-thread-from={bulletId} className={`relative my-1.5 flex gap-3 rounded-[5px] bg-paper py-2 pl-2 pr-3 shadow-[inset_0_0_0_2px_var(--color-thread)] ${by === undefined ? "" : "z-[2]"}`}>
+      <li {...lift} data-thread-from={bulletId} className={`relative my-1.5 flex gap-3 rounded-[5px] bg-paper py-2 pl-2 pr-3 shadow-[inset_0_0_0_2px_var(--color-blue)] ${by === undefined ? "" : "z-[2]"}`}>
         {grip}
         {check}
         <BulletEditor versionId={versionId} bulletId={bulletId} original={original} override={override} on={on} uses={uses} isNew={isNew} onClose={() => onSelect(undefined)}>
@@ -75,10 +75,10 @@ export const BulletRow = memo(function BulletRow({ versionId, parentId, bulletId
     <li {...lift} className={`relative flex items-start gap-3 pl-2 ${held}`}>
       {grip}
       {check}
-      <button type="button" id={`edit-${bulletId}`} onClick={() => onSelect(bulletId)} className="min-w-0 flex-1 rounded-[4px] px-1.5 py-2 text-left text-[15px] leading-snug transition-colors [overflow-wrap:anywhere] hover:bg-paper">
+      <button type="button" id={`edit-${bulletId}`} onClick={() => onSelect(bulletId)} className="min-w-0 flex-1 rounded-[4px] px-1.5 py-2 text-left text-[15px] leading-snug transition-colors [overflow-wrap:anywhere] hover:bg-tint">
         <span className="sr-only">Edit: </span>
-        <span className={on ? "" : "text-sage"}>{text || <em>Empty bullet</em>}</span>
-        <span className={`mt-0.5 block text-[14px] ${override !== undefined ? "font-semibold" : "text-sage"}`}>{override !== undefined ? "Reworded for this resume" : usage(uses)}</span>
+        <span className={on ? "" : "text-quiet"}>{text || <em>Empty bullet</em>}</span>
+        <span className={`mt-0.5 block text-[14px] ${override !== undefined ? "font-semibold" : "text-quiet"}`}>{override !== undefined ? "Reworded for this resume" : usage(uses)}</span>
       </button>
     </li>
   );
@@ -136,7 +136,7 @@ function BulletEditor({ versionId, bulletId, original, override, on, uses, isNew
       {overridden ? (
         <div className="mt-2 border-t border-line px-1.5 pt-2 text-[14px]">
           <p className="font-semibold">Reworded for this resume. In your library:</p>
-          <p className="mt-0.5 text-sage [overflow-wrap:anywhere]">{original || "Empty bullet"}</p>
+          <p className="mt-0.5 text-quiet [overflow-wrap:anywhere]">{original || "Empty bullet"}</p>
           <div className="mt-1 flex flex-wrap gap-x-5">
             <TextButton
               onClick={() => {
@@ -167,13 +167,13 @@ function BulletEditor({ versionId, bulletId, original, override, on, uses, isNew
             { value: true, label: uses > 1 ? `Edit in all ${uses} resumes that use it` : "Edit in the library" },
           ].map((option) => (
             <label key={String(option.value)} className="flex min-h-11 cursor-pointer items-center gap-2.5 [overflow-wrap:anywhere] desk:min-h-8">
-              <input type="radio" name={`${id}-scope`} className="size-[18px] flex-none accent-ink" checked={shared === option.value} onChange={() => setShared(option.value)} />
+              <input type="radio" name={`${id}-scope`} className="size-[18px] flex-none accent-blue" checked={shared === option.value} onChange={() => setShared(option.value)} />
               {option.label}
             </label>
           ))}
         </fieldset>
       ) : (
-        <p className="px-1.5 text-[14px] text-sage">Not on this resume. Edits change the library.</p>
+        <p className="px-1.5 text-[14px] text-quiet">Not on this resume. Edits change the library.</p>
       )}
       <div className="mt-2 flex items-center justify-between gap-3">
         <Button className="desk:min-h-9" onClick={onClose}>
@@ -188,7 +188,7 @@ function BulletEditor({ versionId, bulletId, original, override, on, uses, isNew
 export function DeletedRow({ versionId, itemId, title, canRestore }: { versionId: Id; itemId: Id; title: string; canRestore: boolean }) {
   return (
     <div className="my-2 border-l-4 border-alert bg-paper px-3 py-2">
-      <p className="text-sage line-through [overflow-wrap:anywhere]">{title}</p>
+      <p className="text-quiet line-through [overflow-wrap:anywhere]">{title}</p>
       <p className="text-[14px] font-semibold text-alert">Deleted from your library, so it no longer appears on this resume.</p>
       <div className="flex gap-6">
         {canRestore && (

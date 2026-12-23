@@ -6,17 +6,16 @@ import { useMemo, useState } from "react";
 import { newId } from "@/domain/factory";
 import { chosenBullets, sortedVersions } from "@/domain/queries";
 import { resolveResume } from "@/domain/resolveResume";
-import { sampleState } from "@/domain/sample";
 import type { Version } from "@/domain/types";
 import { dispatch, useApp } from "@/state/store";
 import { Button, ButtonLink } from "@/ui/controls";
 import { announce } from "@/ui/focus";
+import { Mark } from "@/ui/Logo";
 import { Plus } from "@/ui/icons";
 import { Reorder } from "@/ui/Reorder";
 import { Page } from "@/ui/Shell";
 import { Tilt } from "@/ui/motion";
 import { ScaledPage } from "@/resume/ScaledPage";
-import { fabricFor } from "./fabrics";
 import { DeleteVersionDialog, VersionDialog } from "./ResumeDialogs";
 
 export function ResumesPage() {
@@ -37,13 +36,13 @@ export function ResumesPage() {
         <div className="flex flex-wrap items-end justify-between gap-5 pb-9 pt-9">
           <h1 className="display rise text-[clamp(48px,8vw,88px)]">My resumes</h1>
           {versions.length > 0 && (
-            <div className="on-dark flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3">
               <ButtonLink tone="line" href="/import">
                 Import a resume
               </ButtonLink>
-            <Button onClick={() => setCreating(true)}>
-              <Plus /> New resume
-            </Button>
+              <Button onClick={() => setCreating(true)}>
+                <Plus /> New resume
+              </Button>
             </div>
           )}
         </div>
@@ -56,7 +55,6 @@ export function ResumesPage() {
             ))}
           </Reorder>
         )}
-        <p className="mt-12 text-[14px] text-mist">Company names are only for reference. CVStitch is not connected to these companies.</p>
       </div>
       {creating && <VersionDialog onClose={closeNew} />}
       {deleting && <DeleteVersionDialog version={deleting} onClose={() => setDeleting(undefined)} />}
@@ -69,18 +67,13 @@ const editedOn = (time: number) => new Date(time).toLocaleDateString("en-GB", { 
 function Card({ version, index, onDelete }: { version: Version; index: number; onDelete: () => void }) {
   const items = useApp((s) => s.items);
   const doc = useMemo(() => resolveResume({ items, versions: {} }, version), [items, version]);
-  const fabric = fabricFor(index);
-  const action = "min-h-11 rounded-[4px] px-3 text-[15px] font-bold transition-colors hover:bg-current/15";
+  const action = "min-h-11 rounded-[4px] px-3 text-[15px] font-bold transition-colors hover:bg-current/10";
   const facts = [`${chosenBullets(version)} bullets`, `${doc.sections.length} sections`, `Edited ${editedOn(version.updatedAt)}`];
   return (
     <li data-flip={version.id}>
       <Tilt className="group h-full">
-        {/* The pale edge keeps the green fabric visible on the green mat. */}
-        <div className="swatch-edge rise h-full" style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
-          <div
-            className={`swatch relative grid h-full grid-cols-[minmax(0,1fr)_minmax(118px,36%)] grid-rows-[auto_1fr_auto] gap-x-5 p-5 pb-8 sm:p-7 sm:pb-9 ${fabric.dark ? "text-onthread" : "text-paper"}`}
-            style={{ backgroundColor: fabric.color, backgroundImage: fabric.image, "--focus": fabric.dark ? "#1d0a05" : "#ffffff" } as React.CSSProperties}
-          >
+        <div className="rise h-full" style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
+          <div className="resume-card on-light relative grid h-full grid-cols-[minmax(0,1fr)_minmax(118px,40%)] grid-rows-[auto_1fr_auto] gap-x-5 overflow-hidden rounded-[14px] p-5 sm:p-8">
             <Link href={`/edit?v=${version.id}`} className="rounded-[3px] after:absolute after:inset-0 max-sm:col-span-2 max-sm:mb-4">
               <span className="display block text-[clamp(34px,3.6vw,52px)] leading-[1]">{version.name}</span>
               <span className="mt-2.5 block text-[18px] font-semibold [overflow-wrap:anywhere]">{version.role}</span>
@@ -90,9 +83,11 @@ function Card({ version, index, onDelete }: { version: Version; index: number; o
                 <li key={fact}>{fact}</li>
               ))}
             </ul>
-            {/* The whole page, so each resume can be recognised at a glance. */}
-            <div className="col-start-2 row-span-2 self-center transition-transform duration-500 ease-settle group-hover:-translate-y-1.5 group-hover:rotate-2 group-hover:scale-[1.04] max-sm:row-start-2 sm:row-span-3 sm:row-start-1">
-              <ScaledPage doc={doc} className="shadow-[7px_7px_0_rgb(0_0_0/0.28)]" start={0.26} />
+            {/* The whole page, leaning back. It stands up to face the reader when the card is pointed at. */}
+            <div className="col-start-2 row-span-2 self-center [perspective:1100px] max-sm:row-start-2 sm:row-span-3 sm:row-start-1">
+              <div className="card-page">
+                <ScaledPage doc={doc} start={0.26} />
+              </div>
             </div>
             <div className="relative z-[1] -ml-3 mt-4 flex self-end">
               <button
@@ -119,9 +114,10 @@ function Card({ version, index, onDelete }: { version: Version; index: number; o
 
 function Empty({ libraryEmpty, onCreate }: { libraryEmpty: boolean; onCreate: () => void }) {
   return (
-    <div className="on-light rise max-w-[640px] p-6 sm:p-9">
+    <div className="on-light rise max-w-[760px] rounded-[14px] p-6 sm:p-10">
+      <Mark className="float mb-8 w-[132px]" />
       <h2 className="heading text-[26px]">No resumes yet</h2>
-      <p className="mb-6 mt-2 max-w-[54ch] text-sage">
+      <p className="mb-6 mt-2 max-w-[54ch] text-quiet">
         {libraryEmpty
           ? "Create one and add your jobs, projects and bullets as you go. They are kept in your library, so the next resume can reuse them."
           : "Your library is ready. Create a resume and choose what goes on it."}
@@ -131,11 +127,6 @@ function Empty({ libraryEmpty, onCreate }: { libraryEmpty: boolean; onCreate: ()
         <ButtonLink tone="line" href="/import">
           Import a resume
         </ButtonLink>
-        {libraryEmpty && (
-          <Button tone="line" onClick={() => dispatch({ type: "state/replace", state: sampleState() })}>
-            Try it with sample data
-          </Button>
-        )}
       </div>
     </div>
   );

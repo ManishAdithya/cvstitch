@@ -44,8 +44,8 @@ export function AppRoot({ children }: { children: ReactNode }) {
       </div>
       <SafetyNotice ready={status !== "loading" && !failed} />
       {status === "loading" && !landing ? (
-        <div className="mat flex-1">
-          <p className="p-10 text-mist">Opening your library…</p>
+        <div className="bg-ground flex-1">
+          <p className="p-10 text-quiet">Opening your library…</p>
         </div>
       ) : (
         children

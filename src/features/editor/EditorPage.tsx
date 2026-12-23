@@ -5,10 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isBlank, itemTitle, liveItems } from "@/domain/queries";
-import { resolveResume, sectionTitle } from "@/domain/resolveResume";
+import { resolveResume } from "@/domain/resolveResume";
+import { chosenIds, idsOf, listSections, sectionTitle } from "@/domain/sections";
 import { DOCX_TYPE, toDocx } from "@/domain/toDocx";
 import { toLatex } from "@/domain/toLatex";
-import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
+import { PROFILE_ID } from "@/domain/types";
 import type { AppState, Id, SectionKind, Version } from "@/domain/types";
 import { Preview } from "@/features/preview/Preview";
 import { linesText } from "@/resume/measureOverflow";
@@ -16,10 +17,11 @@ import type { Overflow } from "@/resume/measureOverflow";
 import { Morph } from "@/resume/Morph";
 import { Resume } from "@/resume/Resume";
 import { dispatch, store, useApp } from "@/state/store";
-import { Button, ButtonLink } from "@/ui/controls";
+import { Button, ButtonLink, Roll } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 import { downloadFile, fileName } from "@/ui/download";
 import { announce, focusLater } from "@/ui/focus";
+import { Glide } from "@/ui/Glide";
 import { Home } from "@/ui/icons";
 import { Logo } from "@/ui/Logo";
 import { Page, SaveNote } from "@/ui/Shell";
@@ -51,8 +53,9 @@ export function EditorPage() {
 /** Opens the library where there is something to work on. */
 function firstTab(state: AppState, versionId: Id): Tab {
   if (!state.items[PROFILE_ID]) return "profile";
-  const lists = state.versions[versionId]?.lists;
-  return LIST_KINDS.find((kind) => lists?.[kind].length) ?? LIST_KINDS.find((kind) => liveItems(state.items, kind).length) ?? "experience";
+  const version = state.versions[versionId];
+  const kinds = listSections(state.items);
+  return kinds.find((kind) => version && idsOf(version, kind).length) ?? kinds.find((kind) => liveItems(state.items, kind).length) ?? kinds[0] ?? "profile";
 }
 
 /** Tells screen reader users what the thread shows. */
@@ -60,7 +63,7 @@ function announceLink(version: Version, bulletId: Id) {
   const bullet = store.state.items[bulletId];
   if (bullet?.kind !== "bullet") return;
   const parent = store.state.items[bullet.parentId];
-  const shown = version.bullets[bullet.parentId]?.includes(bulletId) && version.lists.experience.concat(version.lists.project).includes(bullet.parentId);
+  const shown = version.bullets[bullet.parentId]?.includes(bulletId) && chosenIds(version).includes(bullet.parentId);
   announce(shown ? `Linked to its line on the page, under ${parent ? itemTitle(parent) : "its heading"}` : "This bullet is not on this resume");
 }
 
@@ -136,7 +139,7 @@ function Editor({ versionId }: { versionId: Id }) {
     if (type === "section") dispatch({ type: "version/placeSection", id: versionId, section: itemId as SectionKind, before: before as SectionKind | undefined });
     else if (item?.kind === "bullet") dispatch({ type: "version/placeBullet", id: versionId, parentId: item.parentId, bulletId: itemId, before });
     else dispatch({ type: "version/placeItem", id: versionId, itemId, before });
-    announce(`${type === "section" ? sectionTitle(version, itemId as SectionKind) : item ? itemTitle(item).slice(0, 60) : "Item"} moved`);
+    announce(`${type === "section" ? sectionTitle(state.items, version, itemId as SectionKind) : item ? itemTitle(item).slice(0, 60) : "Item"} moved`);
   };
   const openSection = (kind: SectionKind) => {
     openTab(kind === "summary" ? "profile" : kind);
@@ -145,19 +148,21 @@ function Editor({ versionId }: { versionId: Id }) {
   const pane = (name: View) => (view === name ? "max-desk:appear" : "max-desk:hidden");
 
   return (
-    <div data-editor="" className="mat flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="on-dark z-20 flex min-h-16 flex-none items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6">
+    <div data-editor="" className="bg-ground workbench flex min-h-0 flex-1 flex-col overflow-hidden">
+      <header className="on-blue z-20 flex min-h-16 flex-none items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6">
         <Logo className="max-sm:hidden" />
-        <nav aria-label="Main" className="flex items-center gap-1 whitespace-nowrap text-[15px] font-semibold text-mist max-sm:-ml-3 sm:gap-6">
-          <Link href="/" className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 transition-colors hover:text-paper">
+        <nav aria-label="Main" className="max-sm:-ml-3">
+          <Glide className="flex items-center whitespace-nowrap text-[15px] font-semibold">
+          <Link href="/" className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full sm:px-3.5" data-glide="">
             <Home size={17} />
-            <span className="max-sm:sr-only">Home</span>
+            <span className="max-sm:sr-only"><Roll>Home</Roll></span>
           </Link>
-          <Link href="/resumes" className="flex min-h-11 items-center transition-colors hover:text-paper">
-            My resumes
+          <Link href="/resumes" data-glide="" className="flex min-h-11 items-center rounded-full px-2 sm:px-3.5">
+            <Roll>My resumes</Roll>
           </Link>
+          </Glide>
         </nav>
-        <div className="flex min-w-0 flex-1 items-baseline gap-3 sm:border-l sm:border-mist/35 sm:pl-6">
+        <div className="flex min-w-0 flex-1 items-baseline gap-3 sm:border-l sm:border-white/25 sm:pl-6">
           <h1 className="heading truncate text-[17px] sm:text-[19px]" title={name}>
             {name}
           </h1>
@@ -167,7 +172,7 @@ function Editor({ versionId }: { versionId: Id }) {
           <UndoButtons />
           <SaveNote />
         </span>
-        <Button className="whitespace-nowrap max-sm:px-3.5" onClick={() => (over ? setConfirming(true) : print())}>
+        <Button tone="light" className="whitespace-nowrap max-sm:px-3.5" onClick={() => (over ? setConfirming(true) : print())}>
           Export PDF
         </Button>
       </header>
@@ -199,7 +204,7 @@ function Editor({ versionId }: { versionId: Id }) {
           </span>
         </div>
         <div className="relative grid grid-cols-3" role="group" aria-label="View">
-          <span aria-hidden="true" className="absolute left-0 top-0 h-[3px] w-1/3 bg-thread transition-transform duration-300 ease-settle" style={{ transform: `translateX(${Object.keys(VIEWS).indexOf(view) * 100}%)` }} />
+          <span aria-hidden="true" className="absolute left-0 top-0 h-[3px] w-1/3 bg-paper transition-transform duration-300 ease-settle" style={{ transform: `translateX(${Object.keys(VIEWS).indexOf(view) * 100}%)` }} />
           {(Object.keys(VIEWS) as View[]).map((option) => (
             <button
               key={option}

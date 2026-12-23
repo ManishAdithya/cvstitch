@@ -1,9 +1,14 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { toBackup } from "@/domain/backup";
+import { sampleState } from "@/domain/sample";
 
+/** Brings in the full sample, with its resumes and skills, the way someone would bring in their own backup. */
 export async function openSample(page: Page) {
-  await page.goto("/resumes");
-  await page.getByRole("button", { name: "Try it with sample data" }).click();
+  await page.goto("/backup");
+  await page.getByLabel("Backup file").setInputFiles({ name: "sample.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(toBackup(sampleState()))) });
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.getByRole("link", { name: "My resumes" }).filter({ visible: true }).click();
   await expect(page.getByRole("heading", { name: "My resumes" })).toBeVisible();
 }
 

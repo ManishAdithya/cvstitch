@@ -1,8 +1,9 @@
-import { GAP, LIST_KINDS, PROFILE_ID, SECTION_KINDS } from "./types";
-import type { AppState, Id, LibraryItem, ListKind, SectionKind, Version } from "./types";
+import { hasBullets, kindOf } from "./sections";
+import { GAP, LIST_KINDS, PROFILE_ID, SECTION_KINDS, SETTINGS_ID } from "./types";
+import type { AppState, Id, LibraryItem, ListKind, OwnKind, SectionKind, SectionSetting, Version } from "./types";
 
 export const BACKUP_APP = "cvstitch";
-export const BACKUP_SCHEMA = 1;
+export const BACKUP_SCHEMA = 2;
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 export const MAX_TEXT = 20_000;
 const MAX_RECORDS = 20_000;
@@ -28,6 +29,8 @@ const TEXT_FIELDS: Record<LibraryItem["kind"], string[]> = {
   skill: ["name", "group"],
   education: ["qualification", "institution", "start", "end", "detail"],
   certification: ["name", "issuer", "year", "url"],
+  own: ["title", "detail", "date", "url"],
+  settings: [],
   bullet: ["text"],
 };
 
@@ -35,6 +38,8 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 // Names such as "constructor" or "__proto__" would collide with built-in object properties.
 const isId = (value: unknown): value is Id => typeof value === "string" && /^[\w-]{1,64}$/.test(value) && !(value in Object.prototype);
+const isOwnKind = (value: unknown): value is OwnKind => typeof value === "string" && /^own-[\w-]{1,60}$/.test(value);
+const isSection = (value: unknown): value is SectionKind => isOwnKind(value) || (SECTION_KINDS as readonly unknown[]).includes(value);
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 /**
@@ -71,6 +76,7 @@ export function parseBackup(json: string): ImportResult {
     if (!isId(entry.id)) return void errors.push(`${where} has no valid ID.`);
     if (items[entry.id]) return void errors.push(`${where} repeats an ID.`);
     if ((kind === "profile") !== (entry.id === PROFILE_ID)) return void errors.push(`${where} has the wrong ID for its type.`);
+    if ((kind === "settings") !== (entry.id === SETTINGS_ID)) return void errors.push(`${where} has the wrong ID for its type.`);
     if (!isTime(entry.createdAt)) return void errors.push(`${where} has no valid date.`);
     const item: Json = { id: entry.id, kind, createdAt: entry.createdAt };
     if (entry.deletedAt !== undefined) {
@@ -80,8 +86,34 @@ export function parseBackup(json: string): ImportResult {
     for (const field of TEXT_FIELDS[kind]) item[field] = text(entry, field, where);
     // Added later, so older backups do not have it.
     if (kind === "project") item.website = entry.website === undefined ? "" : text(entry, "website", where);
+    if (kind === "own") {
+      if (!isOwnKind(entry.section)) return void errors.push(`${where} does not say which section it belongs to.`);
+      item.section = entry.section;
+    }
+    if (kind === "settings") {
+      if (!Array.isArray(entry.sections)) return void errors.push(`${where}: "sections" should be a list.`);
+      const seen = new Set<string>();
+      item.sections = entry.sections.flatMap((section: unknown): SectionSetting[] => {
+        if (!isObject(section) || !isSection(section.kind) || seen.has(section.kind)) {
+          errors.push(`${where} has an invalid section.`);
+          return [];
+        }
+        seen.add(section.kind);
+        return [{ kind: section.kind, title: text(section, "title", where), ...(section.hidden === true && section.kind !== "summary" ? { hidden: true } : {}) }];
+      });
+    }
+    if (entry.extra !== undefined && kind !== "settings" && kind !== "skill" && kind !== "bullet") {
+      if (!Array.isArray(entry.extra)) return void errors.push(`${where}: "extra" should be a list.`);
+      item.extra = entry.extra.flatMap((field: unknown) => {
+        if (!isObject(field) || !isId(field.id)) {
+          errors.push(`${where} has an added field that is not valid.`);
+          return [];
+        }
+        return [{ id: field.id, label: text(field, "label", where), value: text(field, "value", where) }];
+      });
+    }
     if (kind === "bullet") {
-      if (!isId(entry.parentId)) return void errors.push(`${where} does not say which job or project it belongs to.`);
+      if (!isId(entry.parentId)) return void errors.push(`${where} does not say which job, project or entry it belongs to.`);
       item.parentId = entry.parentId;
     }
     if (kind === "profile") {
@@ -97,9 +129,13 @@ export function parseBackup(json: string): ImportResult {
     items[entry.id] = item as unknown as LibraryItem;
   });
   for (const item of Object.values(items)) {
+    if (item.kind === "own") {
+      const settings = items[SETTINGS_ID];
+      if (settings?.kind !== "settings" || !settings.sections.some((section) => section.kind === item.section)) errors.push(`"${item.title.slice(0, 40)}" belongs to a section that is not in the file.`);
+    }
     if (item.kind !== "bullet") continue;
     const parent = items[item.parentId];
-    if (parent?.kind !== "experience" && parent?.kind !== "project") errors.push(`The bullet "${item.text.slice(0, 40)}" belongs to a job or project that is not in the file.`);
+    if (!parent || !hasBullets(parent)) errors.push(`The bullet "${item.text.slice(0, 40)}" belongs to a job or project that is not in the file.`);
   }
 
   let dropped = 0;
@@ -116,21 +152,21 @@ export function parseBackup(json: string): ImportResult {
     if (!isTime(entry.createdAt) || !isTime(entry.updatedAt)) return void errors.push(`${where} has no valid date.`);
     if (typeof entry.showSummary !== "boolean") return void errors.push(`${where}: "showSummary" should be true or false.`);
     const order = entry.sectionOrder;
-    if (!Array.isArray(order) || order.length !== SECTION_KINDS.length || !SECTION_KINDS.every((kind) => order.includes(kind))) return void errors.push(`${where} has an invalid section order.`);
+    if (!Array.isArray(order) || !order.every(isSection) || new Set(order).size !== order.length || !SECTION_KINDS.every((kind) => order.includes(kind))) return void errors.push(`${where} has an invalid section order.`);
     const { gap, titles: rawTitles, job: rawJob } = entry;
     const job = rawJob === undefined ? "" : text(entry, "job", where);
     if (gap !== undefined && (typeof gap !== "number" || !(gap >= GAP.min && gap <= GAP.max))) return void errors.push(`${where} has an invalid section spacing.`);
     if (rawTitles !== undefined && !isObject(rawTitles)) return void errors.push(`${where} has invalid headings.`);
     const titles: Version["titles"] = {};
-    for (const kind of SECTION_KINDS) if (rawTitles && Object.hasOwn(rawTitles, kind)) titles[kind] = text(rawTitles, kind, where);
+    for (const kind of Object.keys(rawTitles ?? {})) if (rawTitles && isSection(kind)) titles[kind] = text(rawTitles, kind, where);
     const { lists: rawLists, bullets: rawBullets, overrides: rawOverrides } = entry;
     if (!isObject(rawLists) || !isObject(rawBullets) || !isObject(rawOverrides)) return void errors.push(`${where} is missing its contents.`);
 
     const lists = {} as Record<ListKind, Id[]>;
-    for (const kind of LIST_KINDS) {
+    for (const kind of [...LIST_KINDS, ...Object.keys(rawLists).filter(isOwnKind)]) {
       const ids = rawLists[kind];
       if (!Array.isArray(ids) || !ids.every(isId)) return void errors.push(`${where} has an invalid "${kind}" list.`);
-      lists[kind] = keep(ids, (id) => items[id]?.kind === kind);
+      lists[kind] = keep(ids, (id) => !!items[id] && kindOf(items[id]) === kind);
     }
     const bullets: Record<Id, Id[]> = {};
     for (const [parentId, ids] of Object.entries(rawBullets)) {
@@ -154,7 +190,7 @@ export function parseBackup(json: string): ImportResult {
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
       showSummary: entry.showSummary,
-      sectionOrder: [...order] as SectionKind[],
+      sectionOrder: [...order],
       ...(rawTitles === undefined ? {} : { titles }),
       ...(gap === undefined ? {} : { gap }),
       ...(job ? { job } : {}),

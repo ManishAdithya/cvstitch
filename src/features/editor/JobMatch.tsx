@@ -47,7 +47,7 @@ export function JobMatch({ version, state, doc, onEdit }: Props) {
       <label htmlFor={`${id}-job`} className="heading text-[20px]">
         Paste the job post
       </label>
-      <p className="mb-3 mt-1 text-[15px] text-sage">See which of its keywords are on this resume, and what you could add from your library.</p>
+      <p className="mb-3 mt-1 text-[15px] text-quiet">See which of its keywords are on this resume, and what you could add from your library.</p>
       <textarea
         id={`${id}-job`}
         rows={job ? 5 : 9}
@@ -64,9 +64,9 @@ export function JobMatch({ version, state, doc, onEdit }: Props) {
             {found.length} of {matches.length} keywords are on this resume
           </h2>
           <div aria-hidden="true" className="mt-2 h-2.5 overflow-hidden rounded-[2px] bg-line">
-            <div className="h-full origin-left bg-thread transition-transform duration-500 ease-settle" style={{ transform: `scaleX(${found.length / matches.length})` }} />
+            <div className="h-full origin-left bg-blue transition-transform duration-500 ease-settle" style={{ transform: `scaleX(${found.length / matches.length})` }} />
           </div>
-          <p className="mt-2 text-[14px] text-sage">This only compares words. It is not a score from the company.</p>
+          <p className="mt-2 text-[14px] text-quiet">This only compares words. It is not a score from the company.</p>
           {ready.length > 0 && (
             <Group title="In your library, not on this resume">
               {ready.map((match) => (
@@ -110,7 +110,7 @@ function Group({ title, note, children }: { title: string; note?: string; childr
   return (
     <section className="mt-7">
       <h3 className="text-[16px] font-bold">{title}</h3>
-      {note && <p className="text-[14px] text-sage">{note}</p>}
+      {note && <p className="text-[14px] text-quiet">{note}</p>}
       <ul className="mt-1">{children}</ul>
     </section>
   );
@@ -125,7 +125,7 @@ function Ready({ match, onInclude }: { match: Match; onInclude: (suggestion: Sug
           <li key={suggestion.id} className="flex items-start gap-3 py-1">
             <p className="min-w-0 flex-1 text-[15px] leading-snug [overflow-wrap:anywhere]">
               {suggestion.text}
-              {suggestion.from && <span className="block text-[14px] text-sage">{suggestion.from}</span>}
+              {suggestion.from && <span className="block text-[14px] text-quiet">{suggestion.from}</span>}
             </p>
             <TextButton className="flex-none" aria-label={`Add to resume: ${suggestion.text}`} onClick={() => onInclude(suggestion)}>
               Add

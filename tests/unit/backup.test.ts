@@ -23,7 +23,7 @@ describe("backup files", () => {
     ["broken JSON", "{", "not valid JSON"],
     ["another app's file", '{"app":"other"}', "not a CVStitch backup"],
     ["null", "null", "not a CVStitch backup"],
-    ["a newer format", '{"app":"cvstitch","schema":2,"items":[],"versions":[]}', "newer version"],
+    ["a newer format", '{"app":"cvstitch","schema":3,"items":[],"versions":[]}', "newer version"],
     ["missing lists", '{"app":"cvstitch","schema":1}', "missing its library"],
   ])("rejects %s", (_name, json, message) => {
     expect(errorsOf(parseBackup(json))).toContain(message);

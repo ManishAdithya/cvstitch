@@ -1,22 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --color-mat: #0f4a45;
-  --color-deep: #0a3633;
-  --color-panel: #f2f6f4;
-  --color-ink: #12302d;
-  --color-paper: #ffffff;
-  --color-thread: #ff5b3a;
-  --color-onthread: #1d0a05;
-  --color-tape: #f5c945;
-  /* Quieter text: mist on the dark greens, sage on the light panel. Both pass AA. */
-  --color-mist: #c5d9d4;
-  --color-sage: #47625e;
-  --color-line: #c8d5d1;
-  --color-edge: #2c5b56;
-  --color-field: #5f7874;
-  --color-alert: #a8231c;
-  --font-sans: var(--font-schibsted), "Segoe UI", sans-serif;
+  --color-ground: #dfe2e5;
+  --color-panel: #f7f7f5;
+  --color-paper: #fdfdfc;
+  --color-tint: #e2e7ef;
+  --color-ink: #12161d;
+  --color-blue: #1a2945;
+  --color-onblue: #f7f7f5;
+  /* Used sparingly: one plane, the link lines and small marks. */
+  --color-accent: #c65f45;
+  /* Quieter text: mist on ink and navy, quiet on the light surfaces. Both pass AA. */
+  --color-mist: #b7bfcc;
+  --color-quiet: #4c5461;
+  --color-line: #d0d4d9;
+  --color-line-strong: #b0b6bf;
+  --color-edge: #2b313c;
+  --color-field: #6f7784;
+  --color-alert: #a02a20;
+  --font-sans: var(--font-archivo), "Segoe UI", sans-serif;
   --breakpoint-split: 64rem;
   /* Three editor columns need this much room. Below it, the editor uses tabs. */
   --breakpoint-desk: 75rem;
@@ -25,8 +27,8 @@
 
 @layer base {
   html {
-    color: var(--color-paper);
-    background: var(--color-mat);
+    color: var(--color-ink);
+    background: var(--color-ground);
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.45;
@@ -41,12 +43,12 @@
   }
   /* The focus ring belongs to the surface, not the control, so it always contrasts with what is around it. */
   :focus-visible {
-    outline: 3px solid var(--focus, #ffffff);
+    outline: 3px solid var(--focus, var(--color-blue));
     outline-offset: 2px;
   }
   input::placeholder,
   textarea::placeholder {
-    color: #5a726e;
+    color: #646c7a;
     opacity: 1;
   }
   textarea {
@@ -57,35 +59,38 @@
     margin: auto;
   }
   dialog::backdrop {
-    background: rgb(5 27 25 / 0.72);
+    background: rgb(14 17 22 / 0.6);
   }
 }
 
 @layer components {
-  .mat {
-    background-color: var(--color-mat);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='none' stroke='white'%3E%3Cpath d='M20.5 0v100M40.5 0v100M60.5 0v100M80.5 0v100M0 20.5h100M0 40.5h100M0 60.5h100M0 80.5h100' stroke-opacity='.06'/%3E%3Cpath d='M.5 0v100M0 .5h100' stroke-opacity='.15'/%3E%3C/svg%3E");
-  }
   .on-light {
-    --focus: var(--color-ink);
+    --focus: var(--color-blue);
     color: var(--color-ink);
     background-color: var(--color-panel);
   }
   .on-dark {
     --focus: #ffffff;
     color: var(--color-paper);
-    background-color: var(--color-deep);
+    background-color: var(--color-ink);
+  }
+  .on-blue {
+    --focus: #ffffff;
+    color: var(--color-onblue);
+    background-color: var(--color-blue);
   }
   .display {
     font-weight: 800;
-    letter-spacing: -0.045em;
-    line-height: 0.95;
+    font-stretch: 106%;
+    letter-spacing: -0.038em;
+    line-height: 0.98;
     text-wrap: balance;
     overflow-wrap: anywhere;
   }
   .heading {
     font-weight: 750;
-    letter-spacing: -0.02em;
+    font-stretch: 104%;
+    letter-spacing: -0.025em;
     line-height: 1.2;
     overflow-wrap: anywhere;
   }
@@ -106,8 +111,8 @@
     border-color: var(--color-ink);
   }
   .check:checked {
-    border-color: var(--color-ink);
-    background-color: var(--color-ink);
+    border-color: var(--color-blue);
+    background-color: var(--color-blue);
     background-size: 14px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.4l3 3 6-6.6' fill='none' stroke='white' stroke-width='2.2'/%3E%3C/svg%3E");
   }
@@ -116,25 +121,271 @@
     text-underline-offset: 4px;
     text-decoration-thickness: 1px;
     text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-    transition: text-decoration-color 150ms;
+    transition:
+      text-decoration-color 200ms,
+      text-underline-offset 300ms var(--ease-settle),
+      text-decoration-thickness 200ms;
   }
   .link:hover {
-    text-decoration-color: currentColor;
+    text-decoration-color: var(--color-accent);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
   }
   .scroll {
     scrollbar-width: thin;
-    scrollbar-color: #6d8883 transparent;
+    scrollbar-color: #8c94a1 transparent;
   }
 
-  /* A swatch cut with pinking shears: a zigzag lower edge. */
-  .swatch {
-    --tooth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Cpath d='M0 0h16L8 9z'/%3E%3C/svg%3E");
-    mask:
-      linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
-      var(--tooth) bottom left / 16px 9px repeat-x;
+  /* A sheet of coloured paper folds over the button from one corner, while its text rolls over. */
+  .fold {
+    --sheet: #a3452e;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    transition:
+      color 200ms 60ms,
+      border-color 200ms,
+      translate 420ms var(--ease-settle),
+      box-shadow 420ms var(--ease-settle);
   }
-  .swatch-edge {
-    filter: drop-shadow(0 1px 0 #bcd2cc) drop-shadow(0 -1px 0 #bcd2cc) drop-shadow(1px 0 0 #bcd2cc) drop-shadow(-1px 0 0 #bcd2cc);
+  .fold-line {
+    --sheet: var(--color-ink);
+  }
+  .on-blue .fold-line,
+  .on-dark .fold-line {
+    --sheet: var(--color-paper);
+  }
+  .fold::before,
+  .fold::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    background: var(--sheet);
+    clip-path: polygon(0 100%, 0 100%, 0 100%);
+    transition: clip-path 520ms var(--ease-settle);
+  }
+  /* The lighter underside of the sheet runs just ahead of it. */
+  .fold::before {
+    background: color-mix(in srgb, var(--sheet) 55%, #fff);
+  }
+  .fold::after {
+    transition-delay: 70ms;
+  }
+  @media (hover: hover) {
+    .fold:not(:disabled):hover {
+      color: var(--color-paper);
+      translate: 0 -2px;
+      box-shadow: 0 14px 24px -12px rgb(10 16 30 / 0.6);
+    }
+    :is(.on-blue, .on-dark) .fold-line:not(:disabled):hover {
+      color: var(--color-ink);
+    }
+    .fold:not(:disabled):hover::before,
+    .fold:not(:disabled):hover::after {
+      clip-path: polygon(0 -900%, 0 100%, 220% 100%);
+    }
+    :is(.fold:not(:disabled), [data-glide]):hover .roll > span {
+      transform: translateY(-1.7em);
+    }
+  }
+  .fold:active {
+    translate: 0 1px;
+  }
+  .roll {
+    display: inline-flex;
+    overflow: hidden;
+    line-height: 1.7;
+  }
+  .roll > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    filter: drop-shadow(0 1.7em 0 currentColor);
+    transition: transform 460ms var(--ease-settle);
+  }
+
+  /* The label that slides between links. */
+  .glide {
+    position: relative;
+    isolation: isolate;
+  }
+  .glide::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    top: 0;
+    width: var(--w, 0);
+    height: var(--h, 0);
+    translate: var(--x, 0) var(--y, 0);
+    border-radius: 99px;
+    background: var(--color-paper);
+    opacity: 0;
+  }
+  .glide[data-gliding]::before {
+    opacity: 1;
+    transition:
+      translate 480ms cubic-bezier(0.3, 1.35, 0.5, 1),
+      width 380ms var(--ease-settle),
+      opacity 200ms;
+  }
+  [data-glide] {
+    transition: color 200ms;
+  }
+  [data-glide][data-lit] {
+    --focus: var(--color-blue);
+    color: var(--color-ink);
+  }
+  .tabs {
+    border-radius: 99px;
+    background: var(--color-blue);
+    color: var(--color-onblue);
+    padding: 4px;
+    --focus: #fff;
+  }
+
+  /* The navigation is one navy strip that floats above the page. */
+  .bar {
+    border-radius: 99px;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.14),
+      0 18px 34px -18px rgb(8 13 26 / 0.7);
+  }
+  .bar-progress {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px;
+    background: #d9795f;
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+  @supports (animation-timeline: scroll()) {
+    .bar-progress {
+      animation: fill linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+  /* Drawings behind the page. The dots fade in and out, so they never look like wallpaper. */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    /* Nothing is drawn or moved while it is off the screen. */
+    content-visibility: auto;
+    color: rgb(26 41 69 / 0.17);
+  }
+  .on-blue > .backdrop,
+  .on-dark > .backdrop {
+    color: rgb(255 255 255 / 0.13);
+  }
+  .backdrop::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, currentColor 1.5px, transparent 2px) 0 0 / 26px 26px;
+    mask-image: linear-gradient(205deg, #000 8%, transparent 46%, transparent 62%, rgb(0 0 0 / 0.75) 100%);
+  }
+  .backdrop svg {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: max(100%, 920px);
+    max-width: none;
+    height: auto;
+    translate: -50% 0;
+  }
+  .backdrop .flight,
+  .backdrop .flight-end {
+    stroke: rgb(198 95 69 / 0.6);
+  }
+  .backdrop .flight {
+    animation: fly-on 2.4s linear infinite;
+  }
+  /* Text fills the whole width there, so a line would run behind the words. */
+  @media (width < 64rem) {
+    .backdrop .flight,
+    .backdrop .flight-end {
+      display: none;
+    }
+  }
+  .workbench {
+    background-image: radial-gradient(circle, rgb(26 41 69 / 0.16) 1.4px, transparent 1.9px);
+    background-size: 22px 22px;
+  }
+
+  .chip {
+    min-height: 40px;
+    border-radius: 99px;
+    border: 1px solid var(--color-field);
+    padding: 0 14px;
+    font-weight: 600;
+    transition:
+      background-color 180ms,
+      color 180ms,
+      rotate 300ms var(--ease-settle);
+  }
+  .chip:hover {
+    background: var(--color-blue);
+    color: var(--color-onblue);
+    rotate: -2deg;
+  }
+  .name-field::placeholder {
+    color: var(--color-ink);
+  }
+
+  /* A resume card turns blue from the bottom up, and its page stands up. */
+  .resume-card {
+    background-image: linear-gradient(var(--color-blue) 0 0);
+    background-position: bottom;
+    background-repeat: no-repeat;
+    background-size: 100% 0%;
+    transition:
+      background-size 480ms var(--ease-settle),
+      color 200ms;
+  }
+  .card-page {
+    transform: translateX(-7%) rotateX(36deg) rotateZ(-12deg) scale(0.8);
+    box-shadow:
+      1px 1px 0 #b9c0ca,
+      2px 2px 0 #b9c0ca,
+      3px 3px 0 #b9c0ca,
+      4px 4px 0 #b9c0ca,
+      5px 5px 0 #b9c0ca,
+      18px 26px 40px rgb(16 23 42 / 0.32);
+    transition: transform 700ms var(--ease-settle);
+  }
+  .resume-card:has(a:focus-visible) {
+    --focus: #ffffff;
+    background-size: 100% 100%;
+    color: var(--color-onblue);
+  }
+  .resume-card:has(a:focus-visible) .card-page {
+    transform: none;
+  }
+  @media (hover: hover) {
+    .resume-card:hover {
+      --focus: #ffffff;
+      background-size: 100% 100%;
+      color: var(--color-onblue);
+    }
+    .resume-card:hover .card-page {
+      transform: none;
+    }
+  }
+  /* The plane in the logo flies a loop when it is pointed at. */
+  @media (hover: hover) {
+    .logo:hover svg {
+      animation: loop 900ms cubic-bezier(0.45, 0, 0.3, 1);
+    }
+  }
+  .float {
+    animation: land 1200ms var(--ease-settle) backwards;
   }
 
   /* Motion. Everything here plays once, in response to an action or a page opening. */
@@ -147,21 +398,15 @@
     animation: unroll 620ms var(--ease-settle) both;
     animation-delay: calc(var(--i, 0) * 55ms);
   }
-  /* The overlay covers the window, so the reveal runs only between the two ends of the thread. */
-  .sew {
-    animation: sew 320ms ease-out both;
+  /* The overlay covers the window, so the reveal runs only between the two ends of the line. */
+  .trace {
+    animation: trace 320ms ease-out both;
     animation-delay: calc(var(--i, 0) * 55ms);
-  }
-  .guide {
-    z-index: 5;
-    opacity: var(--shown, 0);
-    mix-blend-mode: difference;
-    transition: opacity 300ms;
   }
   /* A dark arrow with a white edge: the usual hand is white and gets lost on the page. */
   :root {
-    --cursor-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%2312302d' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grab;
-    --cursor-moving: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%23d63a18' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grabbing;
+    --cursor-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%230e1116' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grab;
+    --cursor-moving: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%23c65f45' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grabbing;
   }
   /* Everything on the page can be picked up. Only the innermost thing under the pointer is outlined. Outlines take no space, so nothing moves. */
   .arrange {
@@ -175,7 +420,7 @@
   }
   @media (hover: hover) {
     .arrange:not(.arranging) .resume [data-drag]:hover:not(:has([data-drag]:hover)) {
-      outline-color: var(--color-thread);
+      outline-color: var(--color-blue);
     }
   }
   .arranging,
@@ -194,28 +439,18 @@
     animation: lift-line 900ms var(--ease-settle) backwards;
     animation-delay: calc(var(--i, 0) * 110ms);
   }
-  /* The example resume is laid out section by section. */
-  .deal .resume > * {
-    animation: deal 600ms var(--ease-settle) backwards;
-    animation-delay: calc(420ms + var(--n, 0) * 90ms);
-  }
-  .deal .resume > :nth-child(2) { --n: 1; }
-  .deal .resume > :nth-child(3) { --n: 2; }
-  .deal .resume > :nth-child(4) { --n: 3; }
-  .deal .resume > :nth-child(5) { --n: 4; }
-  .deal .resume > :nth-child(6) { --n: 5; }
-  .deal .resume > :nth-child(7) { --n: 6; }
-  .deal .resume > :nth-child(8) { --n: 7; }
   .big-button > * {
     min-height: 58px !important;
     padding-inline: 30px !important;
     font-size: 18px !important;
   }
-  /* The threads run a few times, and keep running while the bullet is being edited. */
-  .thread-run {
-    animation: march 1.1s linear 4;
+  /* A short light runs down each line, and keeps running while the text is being edited. */
+  .pulse {
+    stroke-dasharray: 8 92;
+    stroke-dashoffset: 8;
+    animation: pulse 1.5s ease-in-out 3;
   }
-  :focus-within > .threads .thread-run {
+  :focus-within > .links .pulse {
     animation-iteration-count: infinite;
   }
   .pop {
@@ -225,43 +460,8 @@
     stroke-dasharray: 1;
     animation: draw 320ms ease-out;
   }
-  /* The main button gets a running stitch while it is pointed at or focused. */
-  .stitch {
-    position: relative;
-  }
-  .stitch > svg.stitch-line {
-    position: absolute;
-    inset: 4px;
-    width: calc(100% - 8px);
-    height: calc(100% - 8px);
-    overflow: visible;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 160ms;
-  }
-  .stitch:hover > svg.stitch-line,
-  .stitch:focus-visible > svg.stitch-line {
-    opacity: 1;
-  }
-  .stitch:hover > svg.stitch-line rect {
-    animation: march 700ms linear infinite;
-  }
-  /* Scissors travel along the cut as the page scrolls. Without support they wait at the start. */
-  .scissors {
-    left: 0;
-  }
-  @supports (animation-timeline: view()) {
-    .cut-line {
-      view-timeline: --cut block;
-    }
-    .scissors {
-      animation: cut linear both;
-      animation-timeline: --cut;
-      animation-range: entry 60% exit 10%;
-    }
-  }
   .spec {
-    background: linear-gradient(var(--cloth) 0 0) left / 0% 100% no-repeat;
+    background: linear-gradient(var(--color-blue) 0 0) left / 0% 100% no-repeat;
     transition:
       background-size 420ms var(--ease-settle),
       color 200ms,
@@ -270,7 +470,7 @@
   @media (hover: hover) {
     .spec:hover {
       background-size: 100% 100%;
-      color: var(--on-cloth);
+      color: var(--color-onblue);
       padding-inline: 28px;
     }
   }
@@ -321,10 +521,28 @@
     transform: translateY(105%);
   }
 }
-@keyframes deal {
+@keyframes fly-on {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes loop {
+  45% {
+    transform: translate(9px, -9px) rotate(-170deg) scale(0.8);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes fill {
+  to {
+    transform: none;
+  }
+}
+@keyframes land {
   from {
     opacity: 0;
-    transform: translateX(-26px);
+    transform: translate(-90px, 40px) rotate(14deg);
   }
 }
 @keyframes pop {
@@ -336,22 +554,14 @@
     transform: scale(1.04);
   }
 }
-@keyframes march {
+@keyframes pulse {
   to {
-    stroke-dashoffset: -28;
+    stroke-dashoffset: -100;
   }
 }
 @keyframes draw {
   from {
     stroke-dashoffset: 1;
-  }
-}
-@keyframes cut {
-  from {
-    left: 0;
-  }
-  to {
-    left: 100%;
   }
 }
 @keyframes rise {
@@ -370,7 +580,7 @@
     transform: scaleY(0);
   }
 }
-@keyframes sew {
+@keyframes trace {
   from {
     clip-path: inset(0 calc(100% - var(--from, 0px)) 0 0);
   }

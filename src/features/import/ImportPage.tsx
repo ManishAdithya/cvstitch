@@ -5,9 +5,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { draftToState, isEmptyDraft, parseResume } from "@/domain/importText";
 import type { ResumeDraft } from "@/domain/importText";
 import { sortedVersions } from "@/domain/queries";
-import { SECTION_TITLES } from "@/domain/resolveResume";
+import { usualTitle } from "@/domain/sections";
 import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
-import type { ListKind } from "@/domain/types";
+import type { BuiltKind } from "@/domain/types";
 import { FileProblem, readResumeFile } from "./readFile";
 import { dispatch, store, useApp } from "@/state/store";
 import { Button, Field, TextButton } from "@/ui/controls";
@@ -16,15 +16,15 @@ import { Page } from "@/ui/Shell";
 
 const MAX = 60_000;
 
-const FIELDS: Record<ListKind, [key: string, label: string][]> = {
+const FIELDS: Record<BuiltKind, [key: string, label: string][]> = {
   experience: [["organisation", "Company or organisation"], ["role", "Role"], ["start", "Start"], ["end", "End"]],
   project: [["name", "Project name"], ["tech", "Technologies"], ["url", "Project link"], ["website", "Website link"]],
   skill: [["name", "Skill"], ["group", "Group"]],
   education: [["qualification", "Qualification"], ["institution", "School or university"], ["start", "Start"], ["end", "End"], ["detail", "Detail"]],
   certification: [["name", "Certification"], ["issuer", "Issued by"], ["year", "Year"], ["url", "Link"]],
 };
-const ONE: Record<ListKind, string> = { experience: "Job", project: "Project", skill: "Skill", education: "Education", certification: "Certification" };
-const PROFILE: [key: Exclude<keyof ResumeDraft["profile"], "links">, label: string][] = [["name", "Full name"], ["headline", "Headline"], ["location", "Location"], ["email", "Email"], ["phone", "Phone"]];
+const ONE: Record<BuiltKind, string> = { experience: "Job", project: "Project", skill: "Skill", education: "Education", certification: "Certification" };
+const PROFILE: [key: Exclude<keyof ResumeDraft["profile"], "links" | "extra">, label: string][] = [["name", "Full name"], ["headline", "Headline"], ["location", "Location"], ["email", "Email"], ["phone", "Phone"]];
 
 type Entry = Record<string, string | undefined> & { bullets?: never };
 type AnyEntry = Entry | (Record<string, string | undefined> & { bullets: string[] });
@@ -95,13 +95,13 @@ export function ImportPage() {
         </h1>
         {draft ? (
           <>
-            {note && <p className="on-light mb-6 border-l-4 border-thread p-5 sm:px-8">{note}</p>}
+            {note && <p className="on-light mb-6 border-l-4 border-blue p-5 sm:px-8">{note}</p>}
             <Review draft={draft} onChange={setDraft} hasProfile={hasProfile} />
           </>
         ) : (
-          <div className="on-light rise p-5 sm:p-8">
+          <div className="on-light rise rounded-[6px] p-5 sm:p-8">
             <h2 className="heading text-[24px]">Choose your resume file</h2>
-            <p className="mb-5 mt-2 max-w-[62ch] text-sage">Use a PDF, or the .tex file if you made it in LaTeX or Overleaf. The file is read in this browser and is never uploaded. You can check and fix everything before it is saved.</p>
+            <p className="mb-5 mt-2 max-w-[62ch] text-quiet">Use a PDF, or the .tex file if you made it in LaTeX or Overleaf. The file is read in this browser and is never uploaded. You can check and fix everything before it is saved.</p>
             <input
               ref={input}
               type="file"
@@ -116,7 +116,7 @@ export function ImportPage() {
               }}
             />
             <div
-              className={`flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[4px] border-2 border-dashed p-5 transition-colors duration-150 sm:p-7 ${over ? "border-thread bg-paper" : "border-field"}`}
+              className={`flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[4px] border-2 border-dashed p-5 transition-colors duration-150 sm:p-7 ${over ? "border-blue bg-tint" : "border-field"}`}
               onDragOver={(event) => {
                 event.preventDefault();
                 setOver(true);
@@ -132,11 +132,11 @@ export function ImportPage() {
               <Button aria-disabled={reading} aria-describedby={error?.from === "file" ? "file-error" : undefined} onClick={() => !reading && input.current?.click()}>
                 {reading ? "Reading your file" : "Choose a PDF or .tex file"}
               </Button>
-              <p className="hidden text-[15px] text-sage split:block">or drop it here</p>
+              <p className="hidden text-[15px] text-quiet split:block">or drop it here</p>
             </div>
             <div role="alert">{error?.from === "file" && <p id="file-error" className="mt-3 font-semibold text-alert">{error.text}</p>}</div>
             <h2 className="heading mt-10 border-t border-line pt-8 text-[24px]">Or paste the text</h2>
-            <p className="mb-5 mt-2 max-w-[62ch] text-sage">For Word or Google Docs, open your resume, select everything with Ctrl+A, copy it with Ctrl+C, then paste it here.</p>
+            <p className="mb-5 mt-2 max-w-[62ch] text-quiet">For Word or Google Docs, open your resume, select everything with Ctrl+A, copy it with Ctrl+C, then paste it here.</p>
             <label className="text-[14px] font-semibold">
               Resume text
               <textarea
@@ -152,14 +152,14 @@ export function ImportPage() {
             <div role="alert">{error?.from === "text" && <p id="import-error" className="mt-3 font-semibold text-alert">{error.text}</p>}</div>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Button onClick={read}>Sort it for me</Button>
-              <p className="text-[15px] text-sage">Your text stays in this browser.</p>
+              <p className="text-[15px] text-quiet">Your text stays in this browser.</p>
             </div>
           </div>
         )}
         {draft && (
-          <div className="on-light mt-6 p-5 sm:p-8">
+          <div className="on-light mt-6 rounded-[6px] p-5 sm:p-8">
             <h2 className="heading text-[24px]">Save it</h2>
-            <p className="mt-2 text-sage">This is added to your library. Nothing you already have is changed.</p>
+            <p className="mt-2 text-quiet">This is added to your library. Nothing you already have is changed.</p>
             <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3">
               <input type="checkbox" className="check" checked={makeResume} onChange={(event) => setMakeResume(event.target.checked)} />
               Also make a resume with all of it
@@ -183,7 +183,7 @@ export function ImportPage() {
 }
 
 function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange: (draft: ResumeDraft) => void; hasProfile: boolean }) {
-  const setEntry = (kind: ListKind, index: number, entry: AnyEntry | undefined) => {
+  const setEntry = (kind: BuiltKind, index: number, entry: AnyEntry | undefined) => {
     const list = draft[kind] as unknown as AnyEntry[];
     onChange({ ...draft, [kind]: entry ? list.map((old, i) => (i === index ? entry : old)) : list.filter((_, i) => i !== index) });
   };
@@ -191,9 +191,9 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
   return (
     <div className="space-y-6">
       {draft.unsorted.length > 0 && (
-        <section className="on-light border-l-4 border-thread p-5 sm:p-8">
+        <section className="on-light border-l-4 border-blue p-5 sm:p-8">
           <h2 className="heading text-[24px]">Not sorted</h2>
-          <p className="mt-2 text-sage">These lines did not fit anywhere, so they will not be saved. Copy anything you need into a field below.</p>
+          <p className="mt-2 text-quiet">These lines did not fit anywhere, so they will not be saved. Copy anything you need into a field below.</p>
           <ul className="mt-3 list-disc space-y-1 pl-5 [overflow-wrap:anywhere]">
             {draft.unsorted.map((line, i) => (
               <li key={i}>{line}</li>
@@ -201,10 +201,10 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
           </ul>
         </section>
       )}
-      <section className="on-light p-5 sm:p-8">
+      <section className="on-light rounded-[6px] p-5 sm:p-8">
         <h2 className="heading text-[24px]">Your details</h2>
         {hasProfile ? (
-          <p className="mt-2 text-sage">You already have contact details and a profile text in your library, so those are kept.</p>
+          <p className="mt-2 text-quiet">You already have contact details and a profile text in your library, so those are kept.</p>
         ) : (
           <div className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
             {PROFILE.map(([key, label]) => (
@@ -212,7 +212,7 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
             ))}
             <Lines label="Website links, one per line" value={draft.profile.links} onChange={(links) => setProfile({ links })} />
             <div className="col-span-full">
-              <Field multiline label={SECTION_TITLES.summary} value={draft.profile.summary} onChange={(summary) => setProfile({ summary })} />
+              <Field multiline label={usualTitle("summary")} value={draft.profile.summary} onChange={(summary) => setProfile({ summary })} />
             </div>
           </div>
         )}
@@ -220,9 +220,9 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
       {LIST_KINDS.filter((kind) => draft[kind].length).map((kind) => {
         const entries = draft[kind] as unknown as AnyEntry[];
         return (
-          <section key={kind} className="on-light p-5 sm:p-8">
+          <section key={kind} className="on-light rounded-[6px] p-5 sm:p-8">
             <h2 className="heading text-[24px]">
-              {SECTION_TITLES[kind]} <span className="font-medium text-sage">{entries.length}</span>
+              {usualTitle(kind)} <span className="font-medium text-quiet">{entries.length}</span>
             </h2>
             <ul>
               {entries.map((entry, index) => (

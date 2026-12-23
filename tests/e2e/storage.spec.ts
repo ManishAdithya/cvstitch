@@ -17,7 +17,7 @@ test("downloads a backup and restores it in an empty browser", async ({ page, br
   await fresh.getByLabel("Backup file").setInputFiles(file(content));
   await expect(fresh.getByRole("dialog")).toContainText("4 resumes");
   await fresh.getByRole("button", { name: "Import", exact: true }).click();
-  await fresh.getByRole("link", { name: "My resumes" }).click();
+  await fresh.getByRole("link", { name: "My resumes" }).filter({ visible: true }).click();
   await expect(fresh.getByRole("link", { name: /^Google/ })).toBeVisible();
   await context.close();
 });
@@ -58,8 +58,9 @@ test("keeps working when storage is unavailable, and says so", async ({ page }) 
   });
   await page.goto("/resumes");
   await expect(page.getByText("nothing will be saved when you close this tab")).toBeVisible();
-  await page.getByRole("button", { name: "Try it with sample data" }).click();
-  await openVersion(page, "Google");
+  await page.goto("/library?kind=experience");
+  await page.getByRole("button", { name: "Add a job" }).first().click();
+  await page.getByLabel("Company or organisation").fill("Typed by hand");
   await expect(page.getByText("Not saved").filter({ visible: true })).toBeVisible();
 });
 

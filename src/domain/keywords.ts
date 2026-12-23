@@ -2,7 +2,7 @@ import { KEYWORDS } from "./keywordList";
 import { itemTitle, liveBullets, liveItems } from "./queries";
 import { bulletText } from "./resolveResume";
 import type { ResumeDocument } from "./resolveResume";
-import { LIST_KINDS } from "./types";
+import { idsOf, listSections } from "./sections";
 import type { AppState, Id, LibraryItem, Version } from "./types";
 
 interface Term {
@@ -131,6 +131,8 @@ const itemText = (item: LibraryItem) => {
       return `${item.qualification}\n${item.institution}\n${item.detail}`;
     case "certification":
       return `${item.name}\n${item.issuer}`;
+    case "own":
+      return `${item.title}\n${item.detail}`;
     default:
       return "";
   }
@@ -143,9 +145,9 @@ export function matchJob(state: AppState, version: Version, doc: ResumeDocument)
   if (!terms.length) return [];
   const page = resumeText(doc);
   const unused: (Suggestion & { search: string })[] = [];
-  for (const kind of LIST_KINDS) {
+  for (const kind of listSections(state.items)) {
     for (const item of liveItems(state.items, kind)) {
-      const on = version.lists[kind].includes(item.id);
+      const on = idsOf(version, kind).includes(item.id);
       if (!on) unused.push({ id: item.id, text: itemTitle(item), search: itemText(item) });
       for (const bullet of liveBullets(state.items, item.id)) {
         if (on && version.bullets[item.id]?.includes(bullet.id)) continue;

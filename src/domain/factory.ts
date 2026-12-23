@@ -1,3 +1,4 @@
+import { isOwn } from "./sections";
 import { PROFILE_ID, SECTION_KINDS } from "./types";
 import type { Bullet, Id, ListItem, ListKind, Profile, Version } from "./types";
 
@@ -21,6 +22,7 @@ export function newProfile(): Profile {
 
 export function newItem(kind: ListKind): ListItem {
   const base = { id: newId(), createdAt: stamp() };
+  if (isOwn(kind)) return { ...base, kind: "own", section: kind, title: "", detail: "", date: "", url: "" };
   switch (kind) {
     case "experience":
       return { ...base, kind, organisation: "", role: "", start: "", end: "" };

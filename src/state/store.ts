@@ -21,6 +21,7 @@ const SAVE_DELAY = 250;
 const TYPING = new Set<Action["type"]>(["item/update", "version/override", "version/renameSection", "version/setGap", "version/setJob"]);
 /** Offers an undo right where the change happened, for changes that take something away. */
 const NOTED = new Set<Action["type"]>(["item/delete", "version/delete", "version/removeReference", "state/replace"]);
+const CLEARED = "cvstitch-examples-cleared";
 const isTyping = (action: Action) => TYPING.has(action.type);
 
 export interface Note {
@@ -84,10 +85,26 @@ class AppStore {
       this.db = undefined;
       this.status = "unavailable";
     }
+    await this.clearExamples();
     this.emit();
     if (this.db && "BroadcastChannel" in window) {
       this.channel = new BroadcastChannel("cvstitch");
       this.channel.onmessage = () => void this.reload();
+    }
+  }
+
+  /** Earlier versions could load a made-up person. This takes them out, once, and offers an undo. */
+  private async clearExamples() {
+    if (!this.db) return;
+    try {
+      if (localStorage.getItem(CLEARED)) return;
+      if (Object.keys(this.state.items).length) {
+        const { withoutExamples } = await import("@/domain/example");
+        this.dispatch({ type: "state/replace", state: withoutExamples(this.state), did: "removed the examples" });
+      }
+      localStorage.setItem(CLEARED, "yes");
+    } catch {
+      // Without a way to remember it, an undo would not last. Everything stays as it is.
     }
   }
 

@@ -7,35 +7,34 @@ import type { Direction } from "@/domain/actions";
 import { announce, focusLater } from "./focus";
 import { ArrowDown, ArrowUp } from "./icons";
 
-const BASE = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[5px] px-5 text-[15px] font-bold transition-[background-color,transform] duration-150 active:translate-y-px";
+const BASE = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-bold";
 const TONES = {
-  solid: "bg-thread text-onthread hover:bg-[#ff7759]",
-  light: "bg-paper text-ink hover:bg-[#dbe7e3]",
-  line: "border border-current hover:bg-current/10",
-  danger: "bg-alert text-paper hover:bg-[#861a14]",
+  solid: "fold bg-blue text-onblue",
+  light: "fold bg-paper text-ink",
+  line: "fold fold-line border border-current",
+  danger: "fold bg-alert text-paper",
 };
 type Tone = keyof typeof TONES;
 
-const Stitch = () => (
-  <svg className="stitch-line" aria-hidden="true">
-    <rect width="100%" height="100%" rx="3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="8 6" />
-  </svg>
+/** Its text rolls up, and the same text follows it from below. The copy is a shadow, so it is only read once. */
+export const Roll = ({ children }: { children: ReactNode }) => (
+  <span className="roll">
+    <span>{children}</span>
+  </span>
 );
 
-export function Button({ tone = "solid", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
+export function Button({ tone = "solid", className = "", children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
   return (
-    <button type="button" className={`${BASE} ${TONES[tone]} ${tone === "solid" ? "stitch" : ""} ${className}`} {...props}>
-      {props.children}
-      {tone === "solid" && <Stitch />}
+    <button type="button" className={`${BASE} ${TONES[tone]} ${className}`} {...props}>
+      <Roll>{children}</Roll>
     </button>
   );
 }
 
 export function ButtonLink({ href, tone = "solid", children }: { href: string; tone?: Tone; children: ReactNode }) {
   return (
-    <Link href={href} className={`${BASE} ${TONES[tone]} ${tone === "solid" ? "stitch" : ""}`}>
-      {children}
-      {tone === "solid" && <Stitch />}
+    <Link href={href} className={`${BASE} ${TONES[tone]}`}>
+      <Roll>{children}</Roll>
     </Link>
   );
 }
@@ -121,7 +120,7 @@ export function Field({ label, value, onChange, hint, error, multiline, large, a
       </label>
       {multiline ? <textarea rows={large ? 3 : 4} {...shared} /> : <input type={type} {...shared} />}
       {note && (
-        <p id={`${id}-note`} className={`mt-1.5 text-[14px] ${error ? "text-alert" : "text-sage"}`}>
+        <p id={`${id}-note`} className={`mt-1.5 text-[14px] ${error ? "text-alert" : "text-quiet"}`}>
           {note}
         </p>
       )}
@@ -139,4 +138,4 @@ export const Grip = ({ className = "" }: { className?: string }) => (
 );
 
 /** Where a dragged thing would land. */
-export const DropLine = ({ at }: { at: number }) => <div aria-hidden="true" data-testid="drop-line" className="pointer-events-none absolute inset-x-0 z-[3] h-1 bg-thread transition-[top] duration-150" style={{ top: at - 2 }} />;
+export const DropLine = ({ at }: { at: number }) => <div aria-hidden="true" data-testid="drop-line" className="pointer-events-none absolute inset-x-0 z-[3] h-1 bg-blue transition-[top] duration-150" style={{ top: at - 2 }} />;

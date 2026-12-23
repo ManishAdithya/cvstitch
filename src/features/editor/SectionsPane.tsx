@@ -3,13 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { newId } from "@/domain/factory";
-import { SECTION_TITLES, sectionTitle } from "@/domain/resolveResume";
+import { idsOf, libraryTitle, sectionOrder, sectionTitle } from "@/domain/sections";
 import { GAP } from "@/domain/types";
 import type { SectionKind, Version } from "@/domain/types";
 import { DeleteVersionDialog, VersionDialog } from "@/features/resumes/ResumeDialogs";
 import { linesText } from "@/resume/measureOverflow";
 import type { Overflow } from "@/resume/measureOverflow";
-import { dispatch } from "@/state/store";
+import { dispatch, useApp } from "@/state/store";
 import { DropLine, Grip, MoveButtons, TextButton } from "@/ui/controls";
 import { focusLater } from "@/ui/focus";
 import { Pencil } from "@/ui/icons";
@@ -47,10 +47,12 @@ interface PaneProps {
 /** The narrow right panel: does it fit, and in what order do the sections come? */
 export function SectionsPane({ version, overflow, onOpen, onPlace, onDownload }: PaneProps) {
   const router = useRouter();
+  const items = useApp((s) => s.items);
+  const order = sectionOrder(items, version);
   const { drag, handlers } = useDragOrder(onPlace);
   const [renaming, setRenaming] = useState<SectionKind>();
   const [dialog, setDialog] = useState<"rename" | "delete">();
-  const used = (kind: SectionKind) => (kind === "summary" ? (version.showSummary ? "Shown" : "Hidden") : version.lists[kind].length ? `${version.lists[kind].length} chosen` : "Nothing chosen");
+  const used = (kind: SectionKind) => (kind === "summary" ? (version.showSummary ? "Shown" : "Hidden") : idsOf(version, kind).length ? `${idsOf(version, kind).length} chosen` : "Nothing chosen");
   return (
     <>
       <div role="status" className="max-desk:hidden">
@@ -61,9 +63,9 @@ export function SectionsPane({ version, overflow, onOpen, onPlace, onDownload }:
         Drag to reorder<span className="max-desk:hidden">. On the page you can also drag jobs, projects and bullets</span>.
       </p>
       <div className={`relative select-none ${drag ? "arranging" : ""}`} {...handlers}>
-        <Reorder order={version.sectionOrder.join()}>
-          {version.sectionOrder.map((kind, index) => {
-            const title = sectionTitle(version, kind);
+        <Reorder order={order.join()}>
+          {order.map((kind, index) => {
+            const title = sectionTitle(items, version, kind);
             const held = drag?.id === kind;
             return (
               <li
@@ -72,7 +74,7 @@ export function SectionsPane({ version, overflow, onOpen, onPlace, onDownload }:
                 data-section={kind}
                 data-drag="section"
                 data-drag-id={kind}
-                className={`border-b border-edge py-1.5 ${held ? "relative z-[2] rounded-[4px] bg-mat shadow-[0_8px_0_rgb(0_0_0/0.3)]" : "transition-transform duration-200"}`}
+                className={`border-b border-edge py-1.5 ${held ? "relative z-[2] rounded-[4px] bg-edge shadow-[0_10px_24px_rgb(0_0_0/0.5)]" : "transition-transform duration-200"}`}
                 style={held ? { transform: `translateY(${drag.by}px)` } : undefined}
               >
                 <div className="flex cursor-(--cursor-move) items-center">
@@ -92,7 +94,7 @@ export function SectionsPane({ version, overflow, onOpen, onPlace, onDownload }:
                   >
                     <Pencil />
                   </button>
-                  <MoveButtons id={`section-${kind}`} name={`${title} section`} index={index} count={version.sectionOrder.length} onMove={(direction) => dispatch({ type: "version/moveSection", id: version.id, section: kind, direction })} />
+                  <MoveButtons id={`section-${kind}`} name={`${title} section`} index={index} count={order.length} onMove={(direction) => dispatch({ type: "version/moveSection", id: version.id, section: kind, direction })} />
                 </div>
                 {renaming === kind && (
                   <HeadingField
@@ -138,12 +140,14 @@ export function SectionsPane({ version, overflow, onOpen, onPlace, onDownload }:
 
 /** Keeps its own copy while typing, so an emptied field stays empty instead of refilling itself. An undo elsewhere wins over it. */
 function HeadingField({ version, kind, onClose }: { version: Version; kind: SectionKind; onClose: () => void }) {
-  const saved = sectionTitle(version, kind);
+  const items = useApp((s) => s.items);
+  const usual = libraryTitle(items, kind);
+  const saved = sectionTitle(items, version, kind);
   const [typed, setText] = useState(saved);
-  const text = (typed.trim() || SECTION_TITLES[kind]) === saved ? typed : saved;
+  const text = (typed.trim() || usual) === saved ? typed : saved;
   const change = (title: string) => {
     setText(title);
-    dispatch({ type: "version/renameSection", id: version.id, section: kind, title: title === SECTION_TITLES[kind] ? "" : title });
+    dispatch({ type: "version/renameSection", id: version.id, section: kind, title: title === usual ? "" : title });
   };
   return (
     <form
@@ -156,13 +160,13 @@ function HeadingField({ version, kind, onClose }: { version: Version; kind: Sect
     >
       <label className="text-[14px] font-semibold">
         Heading on this resume
-        <input autoFocus maxLength={60} value={text} placeholder={SECTION_TITLES[kind]} onChange={(event) => change(event.target.value)} className="mt-1 block w-full select-text rounded-[4px] border border-field bg-paper px-2.5 py-2 text-[16px] font-normal text-ink" />
+        <input autoFocus maxLength={60} value={text} placeholder={usual} onChange={(event) => change(event.target.value)} className="mt-1 block w-full select-text rounded-[4px] border border-field bg-paper px-2.5 py-2 text-[16px] font-normal text-ink" />
       </label>
       <div className="mt-1 flex flex-wrap gap-x-5">
         <button type="submit" className="link min-h-11 text-[14.5px] font-semibold desk:min-h-8">
           Done
         </button>
-        {text !== SECTION_TITLES[kind] && <TextButton onClick={() => change(SECTION_TITLES[kind])}>Use “{SECTION_TITLES[kind]}”</TextButton>}
+        {text !== usual && <TextButton onClick={() => change(usual)}>Use “{usual}”</TextButton>}
       </div>
     </form>
   );
@@ -176,7 +180,7 @@ function GapField({ version }: { version: Version }) {
       <label htmlFor="section-gap" className="heading text-[17px]">
         Space between sections
       </label>
-      <input id="section-gap" type="range" min={GAP.min} max={GAP.max} value={gap} aria-valuetext={`${gap} points`} onChange={(event) => change(event.target.valueAsNumber)} className="mt-1 block h-11 w-full cursor-pointer accent-thread desk:h-8" />
+      <input id="section-gap" type="range" min={GAP.min} max={GAP.max} value={gap} aria-valuetext={`${gap} points`} onChange={(event) => change(event.target.valueAsNumber)} className="mt-1 block h-11 w-full cursor-pointer accent-paper desk:h-8" />
       <div className="flex min-h-8 items-center justify-between text-[14px] text-mist">
         <span>Less</span>
         {gap !== GAP.usual && <TextButton onClick={() => change(GAP.usual)}>Reset</TextButton>}

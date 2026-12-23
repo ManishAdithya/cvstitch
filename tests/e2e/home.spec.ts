@@ -13,7 +13,7 @@ for (const width of [1280, 700, 375, 320]) {
       await expect(home).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
       await home.click();
-      await expect(page.getByRole("heading", { name: "Make the right resume for every job." })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Send the right resume." })).toBeVisible();
     }
   });
 }

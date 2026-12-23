@@ -44,7 +44,7 @@
 .resume li { padding-left: 1.5pt; }
 
 /* The line linked to the selected bullet. Shadows take no space, so nothing moves. Preview only. */
-.resume li[data-active] { background: #ffe4dc; box-shadow: 0 0 0 2pt #ffe4dc, -18pt 0 0 0 #ffe4dc, -20pt 0 0 0 #ff5b3a; }
+.resume li[data-active] { background: #e6eaf1; box-shadow: 0 0 0 2pt #e6eaf1, -18pt 0 0 0 #e6eaf1, -20pt 0 0 0 #c65f45; }
 
 .print-root { display: none; }
 

@@ -1,5 +1,6 @@
-import { LIST_KINDS, PROFILE_ID } from "./types";
-import type { AppState, Bullet, Id, LibraryItem, ListItem, ListKind, Profile, Version } from "./types";
+import { chosenIds, kindOf } from "./sections";
+import { PROFILE_ID } from "./types";
+import type { AppState, Bullet, ExtraField, Id, LibraryItem, ListItem, ListKind, Profile, Version } from "./types";
 
 /** Caches a derived value for as long as its (immutable) source object is alive. */
 function cached<S extends object, R>(compute: (source: S) => R): (source: S) => R {
@@ -15,23 +16,30 @@ function cached<S extends object, R>(compute: (source: S) => R): (source: S) => 
 }
 
 const NO_BULLETS: Bullet[] = [];
+const NO_ITEMS: ListItem[] = [];
 
 const index = cached((items: AppState["items"]) => {
-  const lists: Record<ListKind, ListItem[]> = { experience: [], project: [], skill: [], education: [], certification: [] };
+  const lists = new Map<ListKind, ListItem[]>();
   const bullets = new Map<Id, Bullet[]>();
   const ordered = Object.values(items).sort((a, b) => a.createdAt - b.createdAt);
   for (const item of ordered) {
-    if (item.deletedAt || item.kind === "profile") continue;
+    if (item.deletedAt) continue;
     if (item.kind === "bullet") {
       const siblings = bullets.get(item.parentId);
       if (siblings) siblings.push(item);
       else bullets.set(item.parentId, [item]);
-    } else lists[item.kind].push(item);
+    } else {
+      const kind = kindOf(item);
+      if (!kind) continue;
+      const list = lists.get(kind);
+      if (list) list.push(item as ListItem);
+      else lists.set(kind, [item as ListItem]);
+    }
   }
   return { lists, bullets };
 });
 
-export const liveItems = (items: AppState["items"], kind: ListKind) => index(items).lists[kind];
+export const liveItems = (items: AppState["items"], kind: ListKind) => index(items).lists.get(kind) ?? NO_ITEMS;
 export const liveBullets = (items: AppState["items"], parentId: Id) => index(items).bullets.get(parentId) ?? NO_BULLETS;
 export const bulletCount = (items: AppState["items"]) => {
   let total = 0;
@@ -54,11 +62,9 @@ const usage = cached((versions: AppState["versions"]) => {
     else map.set(id, [version]);
   };
   for (const version of sortedVersions(versions)) {
-    for (const kind of LIST_KINDS) {
-      for (const id of version.lists[kind]) {
-        add(id, version);
-        for (const bulletId of version.bullets[id] ?? []) add(bulletId, version);
-      }
+    for (const id of chosenIds(version)) {
+      add(id, version);
+      for (const bulletId of version.bullets[id] ?? []) add(bulletId, version);
     }
   }
   return map;
@@ -83,13 +89,17 @@ export function itemTitle(item: LibraryItem): string {
       return item.qualification || item.institution || "Untitled education";
     case "certification":
       return item.name || "Untitled certification";
+    case "own":
+      return item.title || item.detail || "Untitled entry";
+    case "settings":
+      return "Library sections";
     case "bullet":
       return item.text || "Empty bullet";
   }
 }
 
 /** Bullets chosen on a resume, not counting switched-off items. */
-export const chosenBullets = (version: Version) => LIST_KINDS.flatMap((kind) => version.lists[kind]).reduce((sum, id) => sum + (version.bullets[id]?.length ?? 0), 0);
+export const chosenBullets = (version: Version) => chosenIds(version).reduce((sum, id) => sum + (version.bullets[id]?.length ?? 0), 0);
 
 export const joinText = (parts: string[], separator: string) => parts.filter((p) => p.trim()).join(separator);
 export const dateRange = (item: { start: string; end: string }) => joinText([item.start, item.end], " – ");
@@ -106,6 +116,8 @@ export function itemDetail(item: LibraryItem): string {
       return joinText([item.qualification ? item.institution : "", dateRange(item)], ", ");
     case "certification":
       return joinText([item.issuer, item.year], ", ");
+    case "own":
+      return joinText([item.title ? item.detail : "", item.date], ", ");
     default:
       return "";
   }
@@ -113,6 +125,6 @@ export function itemDetail(item: LibraryItem): string {
 
 /** True when nothing has been typed, so an abandoned new item can be discarded. */
 export function isBlank(item: LibraryItem): boolean {
-  const ignored = new Set(["id", "kind", "createdAt", "deletedAt", "parentId", "group"]);
-  return Object.entries(item).every(([key, value]) => ignored.has(key) || (Array.isArray(value) ? value.length === 0 : !String(value).trim()));
+  const ignored = new Set(["id", "kind", "createdAt", "deletedAt", "parentId", "group", "section"]);
+  return Object.entries(item).every(([key, value]) => ignored.has(key) || (Array.isArray(value) ? value.every((field: ExtraField) => !field.label?.trim() && !field.value?.trim()) : !String(value).trim()));
 }

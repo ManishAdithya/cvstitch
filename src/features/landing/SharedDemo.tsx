@@ -5,9 +5,11 @@ import { applyAction } from "@/domain/actions";
 import { liveBullets, liveItems, sortedVersions } from "@/domain/queries";
 import { bulletText, resolveResume } from "@/domain/resolveResume";
 import type { AppState, Id } from "@/domain/types";
-import { fabricFor } from "@/features/resumes/fabrics";
 import { ScaledPage } from "@/resume/ScaledPage";
+import { Backdrop } from "@/ui/Backdrop";
 import { Reveal } from "@/ui/motion";
+
+const TURNS = ["sm:[transform:rotateY(16deg)]", "", "sm:[transform:rotateY(-16deg)]"];
 
 /** Type in one place, watch three resumes. It runs the app's own code on sample data that is never saved. */
 export function SharedDemo({ sample }: { sample: AppState }) {
@@ -20,17 +22,19 @@ export function SharedDemo({ sample }: { sample: AppState }) {
   const own = versions.find((version) => bullet.id in version.overrides);
 
   return (
-    <section aria-labelledby={`${id}-title`} className="mx-auto max-w-[1440px] px-5 py-20 split:px-10 split:py-28">
+    <section aria-labelledby={`${id}-title`} className="sheet sheet-right under bg-ground [--focus:var(--color-blue)]">
+      <Backdrop art="fold" />
+      <div className="mx-auto max-w-[1440px] px-5 py-14 split:px-10 split:py-20">
       <Reveal>
         <h2 id={`${id}-title`} className="display max-w-[14ch] text-[clamp(42px,6.6vw,96px)]">
           Fix a mistake once
         </h2>
-        <p className="mt-5 max-w-[58ch] text-[19px] text-[#e3eeeb]">You don’t have to open every resume to correct one line. Try it: change the text below and watch the resumes update. {own && `The ${own.name} resume has its own wording, so it stays the same.`}</p>
+        <p className="mt-5 max-w-[58ch] text-[19px]">You don’t have to open every resume to correct one line. Try it: change the text below and watch the resumes update. {own && `The ${own.name} resume has its own wording, so it stays the same.`}</p>
       </Reveal>
       <div className="relative mt-10">
-        <Threads ids={versions.filter((version) => version !== own).map((version) => version.id)} revision={state} />
+        <Links ids={versions.filter((version) => version !== own).map((version) => version.id)} revision={state} />
         <Reveal from="drop" className="relative z-[2] mx-auto max-w-[760px]">
-          <div data-source="" className="on-light rounded-[5px] p-4 sm:p-5">
+          <div data-source="" className="on-light rounded-[6px] p-5 shadow-[0_24px_60px_-20px_rgb(16_23_42/0.35)] sm:p-7">
             <label htmlFor={id} className="text-[15px] font-bold">
               One line from your work experience
             </label>
@@ -44,13 +48,14 @@ export function SharedDemo({ sample }: { sample: AppState }) {
             />
           </div>
         </Reveal>
-        <div className="mt-10 grid sm:mt-20 gap-x-8 gap-y-12 sm:grid-cols-3">
+        <div className="mt-8 grid gap-x-8 sm:mt-14 gap-y-8 sm:grid-cols-3">
           {versions.map((version, i) => (
             <Reveal key={version.id} delay={i * 120}>
               <Copy state={state} versionId={version.id} bulletId={bullet.id} index={i} reworded={version === own} />
             </Reveal>
           ))}
         </div>
+      </div>
       </div>
     </section>
   );
@@ -60,25 +65,23 @@ function Copy({ state, versionId, bulletId, index, reworded }: { state: AppState
   const version = state.versions[versionId];
   const doc = useMemo(() => version && resolveResume(state, version), [state, version]);
   if (!version || !doc) return null;
-  const fabric = fabricFor(index);
   return (
-    <div className="group">
-      <div data-target={versionId} className="mx-auto max-w-[340px] transition-transform duration-500 ease-settle group-hover:-translate-y-2 group-hover:rotate-1">
-        <ScaledPage doc={doc} active={bulletId} start={0.42} className="shadow-[9px_9px_0_rgb(5_27_25/0.55)]" />
+    <div className="group [perspective:1400px]">
+      {/* The outer pages turn in towards the middle one, and face the reader when pointed at. */}
+      <div data-target={versionId} className={`mx-auto max-w-[340px] transition-transform duration-700 ease-settle group-hover:[transform:translateY(-10px)] ${TURNS[index]}`}>
+        <ScaledPage doc={doc} active={bulletId} start={0.42} className="shadow-[0_30px_60px_-18px_rgb(16_23_42/0.4)]" />
       </div>
-      <div className="swatch-edge relative mx-auto mt-6 max-w-[380px]">
-        <div className={`swatch px-4 pb-6 pt-3.5 ${fabric.dark ? "text-onthread" : "text-paper"}`} style={{ backgroundColor: fabric.color, backgroundImage: fabric.image }}>
-          <h3 className="heading text-[20px]">{version.name}</h3>
-          <p className="mt-1 text-[15px] [overflow-wrap:anywhere]">{bulletText(state, version, bulletId) || "Nothing written"}</p>
-          <p className="mt-2 text-[14px] font-bold">{reworded ? "Has its own wording" : "Updates by itself"}</p>
-        </div>
+      <div className="mx-auto mt-8 max-w-[340px]">
+        <h3 className="heading text-[24px]">{version.name}</h3>
+        <p className="mt-1 text-[16px] [overflow-wrap:anywhere]">{bulletText(state, version, bulletId) || "Nothing written"}</p>
+        <p className={`mt-2 text-[15px] font-bold ${reworded ? "text-quiet" : "text-blue"}`}>{reworded ? "Has its own wording" : "Updates by itself"}</p>
       </div>
     </div>
   );
 }
 
-/** Threads from the one bullet to each page that follows it. */
-function Threads({ ids, revision }: { ids: Id[]; revision: unknown }) {
+/** Lines from the one bullet to each page that follows it. */
+function Links({ ids, revision }: { ids: Id[]; revision: unknown }) {
   const svg = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
     const layer = svg.current;
@@ -87,15 +90,17 @@ function Threads({ ids, revision }: { ids: Id[]; revision: unknown }) {
     let frame = 0;
     const draw = () => {
       const box = root.getBoundingClientRect();
+      // The whole section shrinks a little as the next one covers it.
+      const scale = box.width / root.offsetWidth || 1;
       const source = root.querySelector("[data-source]")?.getBoundingClientRect();
       if (!source) return;
       layer.querySelectorAll("g").forEach((group, i) => {
         const line = root.querySelector(`[data-target="${CSS.escape(ids[i] ?? "")}"] [data-active]`)?.getBoundingClientRect();
         if (!line) return;
-        const x1 = source.left - box.left + source.width * ((i + 1) / (ids.length + 1));
-        const y1 = source.bottom - box.top;
-        const x2 = line.left - box.left + line.width / 2;
-        const y2 = line.top - box.top;
+        const x1 = (source.left - box.left + source.width * ((i + 1) / (ids.length + 1))) / scale;
+        const y1 = (source.bottom - box.top) / scale;
+        const x2 = (line.left - box.left + line.width / 2) / scale;
+        const y2 = (line.top - box.top) / scale;
         const bend = Math.max(30, (y2 - y1) * 0.5);
         group.querySelectorAll("path").forEach((path) => path.setAttribute("d", `M${x1} ${y1}C${x1} ${y1 + bend} ${x2} ${y2 - bend} ${x2} ${y2}`));
         group.querySelectorAll("circle").forEach((dot, end) => {
@@ -121,10 +126,11 @@ function Threads({ ids, revision }: { ids: Id[]; revision: unknown }) {
     };
   }, [ids, revision]);
   return (
-    <svg ref={svg} aria-hidden="true" className="threads pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-visible max-sm:hidden">
+    <svg ref={svg} aria-hidden="true" className="links pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-visible max-sm:hidden">
       {ids.map((id) => (
-        <g key={id} fill="var(--color-thread)">
-          <path fill="none" stroke="var(--color-thread)" strokeWidth="3" strokeDasharray="9 5" className="thread-run" />
+        <g key={id} fill="var(--color-accent)">
+          <path fill="none" stroke="var(--color-accent)" strokeWidth="2.5" />
+          <path fill="none" stroke="#fff" strokeWidth="2.5" pathLength={100} className="pulse" />
           <circle r="5" />
           <circle r="4" />
         </g>
