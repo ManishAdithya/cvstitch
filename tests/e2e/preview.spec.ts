@@ -27,7 +27,7 @@ test("warns about overflow, marks it, and clears once it fits", async ({ page })
 
 test("handles very long text without widening the page", async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
   await page.getByRole("button", { name: /^Edit: Rebuilt/ }).click();
   await page.getByLabel("Bullet wording").fill(`${"unbroken".repeat(120)} ${"many words ".repeat(300)}`);
   await expect(page.getByRole("main").getByRole("status")).toContainText(/lines over/);
@@ -38,7 +38,7 @@ test("handles very long text without widening the page", async ({ page }) => {
 
 test("exports one A4 page with links and the same line breaks as the preview", async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
   await expect(page.getByText("Fits", { exact: true })).toBeVisible();
   const onScreen = await renderedLines(page, "aside .resume");
   await page.emulateMedia({ media: "print" });
@@ -50,7 +50,7 @@ test("exports one A4 page with links and the same line breaks as the preview", a
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
   expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
   expect(pdf).toMatch(/\/MediaBox\s*\[0 0 59[45]\.\d+ 84[12]\.\d+\]/);
-  for (const link of ["mailto:maya@example.com", "https://maya.example.com/", "https://harbor.example.com/"]) expect(pdf).toContain(link);
+  for (const link of ["mailto:ananya@example.com", "https://ananya.example.com/", "https://rail.example.com/"]) expect(pdf).toContain(link);
   expect(pdf).not.toContain("/Type3");
 });
 
@@ -65,7 +65,7 @@ test("splits a long resume in the PDF exactly where the preview marks it", async
 test("opens the browser's print window", async ({ page }) => {
   await page.addInitScript(() => (window.print = () => (document.body.dataset.printed = "yes")));
   await openSample(page);
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
   await expect(page.getByText("Fits", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Export PDF" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-printed", "yes");

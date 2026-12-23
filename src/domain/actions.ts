@@ -1,6 +1,6 @@
 import { newId, newVersion, stamp } from "./factory";
 import { liveBullets, liveItems } from "./queries";
-import { LIST_KINDS } from "./types";
+import { GAP, LIST_KINDS } from "./types";
 import type { AppState, Id, LibraryItem, ListKind, SectionKind, Version } from "./types";
 
 export type Direction = "up" | "down";
@@ -23,6 +23,11 @@ export type Action =
   | { type: "version/toggleBullet"; id: Id; bulletId: Id; on: boolean }
   | { type: "version/removeReference"; id: Id; itemId: Id }
   | { type: "version/moveSection"; id: Id; section: SectionKind; direction: Direction }
+  /** Drag and drop: puts a section in front of another one, or last. */
+  | { type: "version/placeSection"; id: Id; section: SectionKind; before?: SectionKind }
+  /** An empty title goes back to the usual heading. */
+  | { type: "version/renameSection"; id: Id; section: SectionKind; title: string }
+  | { type: "version/setGap"; id: Id; gap: number }
   | { type: "version/moveItem"; id: Id; itemId: Id; direction: Direction }
   | { type: "version/moveBullet"; id: Id; parentId: Id; bulletId: Id; direction: Direction }
   | { type: "version/override"; id: Id; bulletId: Id; text: string }
@@ -249,6 +254,21 @@ export function applyAction(state: AppState, action: Action): AppState {
         const sectionOrder = move(version.sectionOrder, action.section, action.direction);
         return sectionOrder === version.sectionOrder ? version : { ...version, sectionOrder };
       });
+    case "version/placeSection":
+      return editVersion(state, action.id, (version) => {
+        if (action.section === action.before) return version;
+        const sectionOrder = version.sectionOrder.filter((kind) => kind !== action.section);
+        const at = action.before ? sectionOrder.indexOf(action.before) : sectionOrder.length;
+        sectionOrder.splice(at, 0, action.section);
+        return sectionOrder.every((kind, i) => kind === version.sectionOrder[i]) ? version : { ...version, sectionOrder };
+      });
+    case "version/renameSection":
+      return editVersion(state, action.id, (version) => {
+        const { [action.section]: _old, ...titles } = version.titles ?? {};
+        return { ...version, titles: action.title.trim() ? { ...titles, [action.section]: action.title } : titles };
+      });
+    case "version/setGap":
+      return editVersion(state, action.id, (version) => ({ ...version, gap: Math.min(GAP.max, Math.max(GAP.min, action.gap)) }));
     case "version/moveItem":
       return editVersion(state, action.id, (version) => {
         const kind = LIST_KINDS.find((k) => version.lists[k].includes(action.itemId));

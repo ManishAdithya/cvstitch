@@ -18,14 +18,14 @@ const attached = (page: Page) => expect.poll(() => gaps(page)).toBeLessThan(1.5)
 
 test.beforeEach(async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
 });
 
 test("joins the selected bullet to its line, and says so to screen readers", async ({ page }) => {
   await page.getByRole("button", { name: /^Edit: Moved 60/ }).click();
   await expect(thread(page)).toBeVisible();
   await expect(preview(page).locator("li[data-active]")).toHaveText(/^Moved 60/);
-  await expect(page.locator("#announcer")).toHaveText("Linked to its line on the page, under Fernway Health");
+  await expect(page.locator("#announcer")).toHaveText("Linked to its line on the page, under Nalampur Health");
   await attached(page);
   await page.keyboard.press("Escape");
   await expect(thread(page)).toHaveCount(0);
@@ -67,7 +67,7 @@ test("hides when either end is out of sight or not on the resume", async ({ page
 
 test("slides reordered items, and does not when reduced motion is on", async ({ page }) => {
   const moving = () => page.evaluate(() => document.getAnimations().filter((a) => a.constructor.name === "Animation" && a.playState === "running").length);
-  const down = page.getByRole("button", { name: "Move Summary section down" });
+  const down = page.getByRole("button", { name: "Move Profile section down" });
   await down.evaluate((node: HTMLElement) => node.click());
   expect(await moving()).toBeGreaterThan(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -81,7 +81,7 @@ test("slides reordered items, and does not when reduced motion is on", async ({ 
 
 test("leaves nothing behind when a removed card fades out", async ({ page }) => {
   await page.goto("/resumes");
-  await page.getByRole("button", { name: "Delete Lumen Maps" }).click();
+  await page.getByRole("button", { name: "Delete VISA" }).click();
   await page.getByRole("button", { name: "Delete resume" }).click();
   await expect(page.locator("main li[data-flip]")).toHaveCount(3);
 });

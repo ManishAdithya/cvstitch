@@ -26,7 +26,7 @@ const FIELDS: Record<LibraryItem["kind"], FieldSpec[]> = {
     { key: "location", label: "Location" },
     { key: "email", label: "Email", type: "email" },
     { key: "phone", label: "Phone", type: "tel" },
-    { key: "summary", label: "Summary", multiline: true, hint: "Two or three sentences. Each resume can show or hide it." },
+    { key: "summary", label: "Profile", multiline: true, hint: "A short introduction in two or three sentences. Each resume can show or hide it." },
   ],
   experience: [
     { key: "organisation", label: "Company or organisation" },
@@ -37,7 +37,8 @@ const FIELDS: Record<LibraryItem["kind"], FieldSpec[]> = {
   project: [
     { key: "name", label: "Project name" },
     { key: "tech", label: "Technologies" },
-    { key: "url", label: "Link", type: "url" },
+    { key: "url", label: "Project link", type: "url", hint: "Such as the code on GitHub" },
+    { key: "website", label: "Website link", type: "url", hint: "Such as the live site" },
   ],
   skill: [
     { key: "name", label: "Skill" },
@@ -109,7 +110,7 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
         type={field.type}
         multiline={field.multiline}
         hint={field.hint}
-        error={field.key === "url" ? linkError(values.url ?? "") : undefined}
+        error={field.type === "url" ? linkError(values[field.key] ?? "") : undefined}
         value={values[field.key] ?? ""}
         onChange={(value) => dispatch({ type: "item/update", id: item.id, patch: { [field.key]: value } })}
       />
@@ -212,26 +213,35 @@ function PanelHeading({ title, detail, onDone }: { title: string; detail?: strin
 }
 
 function ProfileLinks({ profile }: { profile: Profile }) {
+  // A link that was just added is ready to type into.
+  const [added, setAdded] = useState(() => profile.links.find((link) => !link.url && !link.label)?.id);
   const save = (links: Profile["links"]) => dispatch({ type: "item/update", id: profile.id, patch: { links } });
   const change = (id: Id, patch: { label?: string; url?: string }) => save(profile.links.map((link) => (link.id === id ? { ...link, ...patch } : link)));
   return (
     <section aria-labelledby="links-title" className="col-span-full mt-2 border-t border-line pt-4">
       <h2 id="links-title" className="text-[17px] font-semibold">
-        Links
+        Website links
       </h2>
       <ul>
         {profile.links.map((link) => (
           <li key={link.id} className="grid items-start gap-x-4 gap-y-3 border-b border-line py-5 @lg:grid-cols-[1fr_1fr_auto]">
-            <Field label="Web address" type="url" value={link.url} error={linkError(link.url)} onChange={(url) => change(link.id, { url })} />
-            <Field label="Text to show" hint="Leave empty to show the address" value={link.label} onChange={(label) => change(link.id, { label })} />
+            <Field autoFocus={added === link.id} label="Web address" type="url" value={link.url} error={linkError(link.url)} onChange={(url) => change(link.id, { url })} />
+            <Field label="Text to show" hint="Such as Portfolio or LinkedIn. Leave empty to show the address." value={link.label} onChange={(label) => change(link.id, { label })} />
             <TextButton className="@lg:mt-7" aria-label={`Remove link ${link.label || link.url}`} onClick={() => save(profile.links.filter((other) => other.id !== link.id))}>
               Remove
             </TextButton>
           </li>
         ))}
       </ul>
-      <TextButton className="mt-2" onClick={() => save([...profile.links, { id: newId(), label: "", url: "" }])}>
-        Add a link
+      <TextButton
+        className="mt-2"
+        onClick={() => {
+          const id = newId();
+          setAdded(id);
+          save([...profile.links, { id, label: "", url: "" }]);
+        }}
+      >
+        Add a website link
       </TextButton>
     </section>
   );

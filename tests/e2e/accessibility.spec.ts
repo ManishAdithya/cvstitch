@@ -2,8 +2,14 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { openSample, openTab } from "../support/app";
 
-const problems = async (page: import("@playwright/test").Page) =>
-  (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
+const problems = async (page: import("@playwright/test").Page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return violations.flatMap(({ id, nodes }) => {
+    // Links on the page preview are as small as the scaled page makes them. The app's own controls get no exception.
+    const found = nodes.map((node) => node.target.join(" ")).filter((target) => id !== "target-size" || !/article > .* > a\b/.test(target));
+    return found.length ? [`${id}: ${found.join(" | ")}`] : [];
+  });
+};
 
 // Fades would otherwise be checked half way through.
 test.use({ contextOptions: { reducedMotion: "reduce" } });

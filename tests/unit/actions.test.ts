@@ -11,7 +11,7 @@ let state: AppState;
 const run = (...actions: Action[]) => (state = actions.reduce(applyAction, state));
 const lines = (versionId: Id) => resolveResume(state, state.versions[versionId]!).sections.flatMap((s) => s.entries.flatMap((e) => [e.title, ...e.bullets.map((b) => b.text)]));
 
-const project = { ...newItem("project"), id: "p1", name: "Harbor" } as AppState["items"][string];
+const project = { ...newItem("project"), id: "p1", name: "Rail" } as AppState["items"][string];
 const other = { ...newItem("project"), id: "p2", name: "Opsboard" } as AppState["items"][string];
 beforeEach(() => {
   state = EMPTY_STATE;
@@ -28,8 +28,8 @@ beforeEach(() => {
 describe("shared edits and overrides", () => {
   it("shows a library edit in every version", () => {
     run({ type: "item/update", id: "b1", patch: { text: "Edited" } });
-    expect(lines("v1")).toEqual(["Harbor", "Edited", "Second", "Opsboard"]);
-    expect(lines("v2")).toEqual(["Harbor", "Edited", "Second", "Opsboard"]);
+    expect(lines("v1")).toEqual(["Rail", "Edited", "Second", "Opsboard"]);
+    expect(lines("v2")).toEqual(["Rail", "Edited", "Second", "Opsboard"]);
   });
 
   it("overrides one version without touching the library or other versions", () => {
@@ -57,15 +57,15 @@ describe("versions", () => {
   it("duplicates independently", () => {
     run({ type: "version/override", id: "v1", bulletId: "b1", text: "Mine" }, { type: "version/duplicate", id: "v1", newId: "v3", name: "Copy" });
     run({ type: "version/override", id: "v3", bulletId: "b1", text: "Copy only" }, { type: "version/toggleItem", id: "v3", itemId: "p2", on: false });
-    expect(lines("v1")).toEqual(["Harbor", "Mine", "Second", "Opsboard"]);
-    expect(lines("v3")).toEqual(["Harbor", "Copy only", "Second"]);
+    expect(lines("v1")).toEqual(["Rail", "Mine", "Second", "Opsboard"]);
+    expect(lines("v3")).toEqual(["Rail", "Copy only", "Second"]);
   });
 
   it("orders items, bullets and sections per version", () => {
     run({ type: "version/moveItem", id: "v1", itemId: "p2", direction: "up" }, { type: "version/moveBullet", id: "v1", parentId: "p1", bulletId: "b2", direction: "up" }, { type: "version/moveSection", id: "v1", section: "skill", direction: "up" });
-    expect(lines("v1")).toEqual(["Opsboard", "Harbor", "Second", "First"]);
+    expect(lines("v1")).toEqual(["Opsboard", "Rail", "Second", "First"]);
     expect(state.versions.v1!.sectionOrder.indexOf("skill")).toBe(2);
-    expect(lines("v2")).toEqual(["Harbor", "First", "Second", "Opsboard"]);
+    expect(lines("v2")).toEqual(["Rail", "First", "Second", "Opsboard"]);
   });
 
   it("does not move past either end", () => {
@@ -78,7 +78,7 @@ describe("versions", () => {
     run({ type: "version/toggleBullet", id: "v1", bulletId: "b1", on: false }, { type: "version/toggleItem", id: "v1", itemId: "p1", on: false });
     expect(lines("v1")).toEqual(["Opsboard"]);
     run({ type: "version/toggleItem", id: "v1", itemId: "p1", on: true });
-    expect(lines("v1")).toEqual(["Opsboard", "Harbor", "Second"]);
+    expect(lines("v1")).toEqual(["Opsboard", "Rail", "Second"]);
   });
 
   it("returns the same state when nothing changes, so nothing is saved", () => {
@@ -94,7 +94,7 @@ describe("deleting", () => {
     expect(liveItems(state.items, "project").map((p) => p.id)).toEqual(["p2"]);
     expect(lines("v1")).toEqual(["Opsboard"]);
     run({ type: "item/restore", id: "p1" });
-    expect(lines("v1")).toEqual(["Harbor", "First", "Second", "Opsboard"]);
+    expect(lines("v1")).toEqual(["Rail", "First", "Second", "Opsboard"]);
   });
 
   it("does not bring back a bullet that was deleted earlier on its own", () => {

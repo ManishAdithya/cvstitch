@@ -11,7 +11,7 @@ test("switches between Library, Preview and Sections, with the fit message alway
   await expect(page.getByTestId("thread")).toBeHidden();
 
   await view.getByRole("button", { name: "Preview" }).click();
-  await expect(page.getByRole("heading", { name: "Maya Lindqvist" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Ananya Iyer" })).toBeInViewport();
   await expect(page.locator("aside li[data-active]")).toHaveText(/^Moved 60/);
   await expect(page.locator("aside li[data-active]")).toBeInViewport();
   await expect(status).toBeInViewport();

@@ -6,7 +6,8 @@ import { measureOverflow } from "@/resume/measureOverflow";
 import type { Overflow } from "@/resume/measureOverflow";
 import { settle } from "@/resume/Morph";
 import { Resume } from "@/resume/Resume";
-import type { Id } from "@/domain/types";
+import type { Id, SectionKind } from "@/domain/types";
+import { useDragOrder } from "@/ui/useDragOrder";
 import { Tape } from "./Tape";
 
 const MM = 96 / 25.4;
@@ -24,10 +25,13 @@ interface Props {
   /** The selected bullet, highlighted and scrolled into view. */
   active?: Id;
   onOverflow?: (overflow: Overflow) => void;
+  /** When set, sections can be dragged on the page itself. */
+  onPlaceSection?: (kind: SectionKind, before: SectionKind | undefined) => void;
 }
 
 /** Shows the real page, scaled to fit, and marks everything that falls after page one. */
-export function Preview({ doc, active, onOverflow }: Props) {
+export function Preview({ doc, active, onOverflow, onPlaceSection }: Props) {
+  const { drag, handlers } = useDragOrder((kind, before) => onPlaceSection?.(kind, before));
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -83,11 +87,17 @@ export function Preview({ doc, active, onOverflow }: Props) {
   return (
     <div ref={frame} data-thread-clip="" className="scroll h-full w-full overflow-y-auto overflow-x-hidden px-3 py-3 desk:px-6 desk:py-7" tabIndex={-1}>
       <div className="mx-auto flex w-fit gap-3">
-        <div className="relative z-[1] flex-none" style={{ width: PAGE_WIDTH * scale, height: height * scale }}>
+        <div className={`relative z-[1] flex-none ${onPlaceSection ? "arrange" : ""} ${drag ? "arranging" : ""}`} {...(onPlaceSection ? handlers : {})} style={{ width: PAGE_WIDTH * scale, height: height * scale }}>
           <div ref={sheet} className="absolute left-0 top-0 origin-top-left" style={{ width: PAGE_WIDTH, transform: `scale(${scale})` }}>
             <Resume doc={doc} active={active} />
             {overflow.lines > 0 && <div aria-hidden="true" data-testid="overflow-zone" className="pointer-events-none absolute inset-x-0 bottom-0 bg-white/60" style={{ top: overflow.cutAt }} />}
           </div>
+          {drag && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-[4%] z-[2]" style={{ top: 0 }}>
+              <div className="absolute inset-x-0 border-2 border-thread bg-paper/75" style={{ top: drag.top + drag.by, height: drag.height }} />
+              <div className="absolute inset-x-0 h-1 bg-thread transition-[top] duration-150" style={{ top: drag.line - 5 }} />
+            </div>
+          )}
           {overflow.lines > 0 && (
             <div aria-hidden="true" className="pointer-events-none absolute -inset-x-2 z-[1] border-t-[3px] border-ink" style={{ top: overflow.cutAt * scale - 1 }}>
               {/* Beside the page, across the tape, so it never covers any text. */}

@@ -51,6 +51,7 @@ export function ResumesPage() {
             ))}
           </Reorder>
         )}
+        <p className="mt-12 text-[14px] text-mist">Company names are only for reference. CVStitch is not connected to these companies.</p>
       </div>
       {creating && <VersionDialog onClose={closeNew} />}
       {deleting && <DeleteVersionDialog version={deleting} onClose={() => setDeleting(undefined)} />}

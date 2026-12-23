@@ -3,7 +3,7 @@ import { openSample, openTab, openVersion, preview, saved } from "../support/app
 
 test("starts from the landing page, builds a resume and keeps it after a reload", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One library. A resume cut for every job.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make the right resume for every job.");
   await page.getByRole("link", { name: "Start a resume" }).first().click();
   await page.getByRole("button", { name: "Create resume" }).click();
   await expect(page.getByText("Give this resume a name")).toBeVisible();
@@ -45,10 +45,10 @@ test("adds, edits and deletes in the library", async ({ page }) => {
 
 test("throws away an added bullet that was never written", async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
   const rows = page.getByRole("button", { name: /^Edit: / });
   const before = await rows.count();
-  await page.getByRole("button", { name: "Add a bullet to Fernway Health" }).click();
+  await page.getByRole("button", { name: "Add a bullet to Nalampur Health" }).click();
   await page.getByRole("button", { name: /^Edit: Moved 60/ }).click();
   await expect(rows).toHaveCount(before - 1);
   await page.keyboard.press("Escape");
@@ -57,7 +57,7 @@ test("throws away an added bullet that was never written", async ({ page }) => {
 
 test("keeps the last keystrokes when the page is reloaded straight away", async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Kestrel Bank");
+  await openVersion(page, "Microsoft");
   await saved(page);
   await page.getByRole("button", { name: /^Edit: Rebuilt/ }).click();
   await page.getByLabel("Bullet wording").fill("Typed just before closing.");
@@ -67,25 +67,25 @@ test("keeps the last keystrokes when the page is reloaded straight away", async 
 
 test("shares library edits, overrides one resume and resets it", async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Kestrel Bank");
+  await openVersion(page, "Microsoft");
   const editor = page.getByLabel("Bullet wording");
 
   await page.getByRole("button", { name: /^Edit: Rebuilt/ }).click();
-  await editor.fill("Only for Kestrel.");
-  await expect(preview(page).getByText("Only for Kestrel.")).toBeVisible();
+  await editor.fill("Only for Microsoft.");
+  await expect(preview(page).getByText("Only for Microsoft.")).toBeVisible();
   await expect(page.getByText("Reworded for this resume. In your library:")).toBeVisible();
 
   await page.getByRole("link", { name: "My resumes" }).click();
-  await openVersion(page, "Lumen Maps");
+  await openVersion(page, "VISA");
   await page.getByRole("button", { name: /^Edit: Rebuilt/ }).click();
   await page.getByLabel(/Edit in all 4 resumes/).check();
   await editor.fill("Changed for everyone.");
   await expect(preview(page).getByText("Changed for everyone.")).toBeVisible();
 
   await page.getByRole("link", { name: "My resumes" }).click();
-  await openVersion(page, "Kestrel Bank");
-  await expect(preview(page).getByText("Only for Kestrel.")).toBeVisible();
-  await page.getByRole("button", { name: "Edit: Only for Kestrel." }).click();
+  await openVersion(page, "Microsoft");
+  await expect(preview(page).getByText("Only for Microsoft.")).toBeVisible();
+  await page.getByRole("button", { name: "Edit: Only for Microsoft." }).click();
   await page.getByRole("button", { name: "Reset wording" }).click();
   await expect(preview(page).getByText("Changed for everyone.")).toBeVisible();
 });
@@ -106,17 +106,17 @@ test("renames, duplicates and deletes", async ({ page }) => {
 
 test("reorders with the keyboard and keeps focus", async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Northbeam");
-  const down = page.getByRole("button", { name: "Move Fernway Health down" });
+  await openVersion(page, "Google");
+  const down = page.getByRole("button", { name: "Move Nalampur Health down" });
   await down.focus();
   await page.keyboard.press("Enter");
   await expect(down).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(down).toHaveAttribute("aria-disabled", "true");
   await expect(down).toBeFocused();
-  await expect(preview(page).locator(".entry h3").nth(2)).toHaveText(/Fernway/);
+  await expect(preview(page).locator(".entry h3").nth(2)).toHaveText(/Nalampur/);
   await page.getByRole("button", { name: "Move Skills section up" }).click();
-  await expect(preview(page).locator(".resume h2")).toHaveText(["Summary", "Experience", "Skills", "Projects", "Education", "Certifications"]);
+  await expect(preview(page).locator(".resume h2")).toHaveText(["Profile", "Experience", "Skills", "Projects", "Education", "Certifications"]);
   await page.getByRole("button", { name: /^Edit: Moved 60/ }).click();
   await page.getByRole("button", { name: /^Move Moved 60.* up$/ }).click();
   await expect(preview(page).locator(".entry").nth(2).locator("li").first()).toHaveText(/^Moved 60/);
@@ -128,10 +128,10 @@ test("shows deleted items in the resumes that used them, and restores them", asy
   await page.getByRole("button", { name: /^Opsboard/ }).click();
   await page.getByRole("button", { name: "Delete" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("It is used in Northbeam, Kestrel Bank, General.");
+  await expect(dialog).toContainText("It is used in Google, Microsoft, General.");
   await dialog.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("link", { name: "My resumes" }).click();
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
   await expect(preview(page).getByText("Opsboard")).toHaveCount(0);
   await expect(page.getByText("Something this resume used in Projects was deleted.")).toBeVisible();
   await page.getByRole("button", { name: "Show", exact: true }).click();
@@ -150,6 +150,6 @@ test("keeps two tabs in step", async ({ page, context }) => {
   await saved(page);
   const other = await context.newPage();
   await other.goto("/resumes");
-  await other.getByRole("button", { name: "Duplicate Northbeam" }).click();
-  await expect(page.getByRole("link", { name: /^Northbeam copy/ })).toBeVisible();
+  await other.getByRole("button", { name: "Duplicate Google" }).click();
+  await expect(page.getByRole("link", { name: /^Google copy/ })).toBeVisible();
 });

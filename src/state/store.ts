@@ -16,7 +16,8 @@ export type SaveStatus =
 
 /** Groups keystrokes into one write. Every other change is written at once. */
 const SAVE_DELAY = 250;
-const isTyping = (action: Action) => action.type === "item/update" || action.type === "version/override";
+const TYPING = new Set<Action["type"]>(["item/update", "version/override", "version/renameSection", "version/setGap"]);
+const isTyping = (action: Action) => TYPING.has(action.type);
 
 /**
  * Holds the data in memory and mirrors it to IndexedDB.

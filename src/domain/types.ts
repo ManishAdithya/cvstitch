@@ -44,6 +44,8 @@ export interface Project extends Base {
   name: string;
   tech: string;
   url: string;
+  /** A second link, such as the live site. Missing in projects saved before it existed. */
+  website?: string;
 }
 
 export interface Skill extends Base {
@@ -88,6 +90,10 @@ export interface Version {
   updatedAt: number;
   showSummary: boolean;
   sectionOrder: SectionKind[];
+  /** Headings renamed for this resume. */
+  titles?: Partial<Record<SectionKind, string>>;
+  /** Space above each section heading, in points. */
+  gap?: number;
   /** Included items, in display order. */
   lists: Record<ListKind, Id[]>;
   /** Included bullets per experience or project, in display order. */
@@ -101,5 +107,6 @@ export interface AppState {
   versions: Record<Id, Version>;
 }
 
+export const GAP = { min: 2, max: 20, usual: 12 } as const;
 export const PROFILE_ID = "profile";
 export const EMPTY_STATE: AppState = { items: {}, versions: {} };

@@ -18,7 +18,7 @@ test("downloads a backup and restores it in an empty browser", async ({ page, br
   await expect(fresh.getByRole("dialog")).toContainText("4 resumes");
   await fresh.getByRole("button", { name: "Import", exact: true }).click();
   await fresh.getByRole("link", { name: "My resumes" }).click();
-  await expect(fresh.getByRole("link", { name: /^Northbeam/ })).toBeVisible();
+  await expect(fresh.getByRole("link", { name: /^Google/ })).toBeVisible();
   await context.close();
 });
 
@@ -59,13 +59,13 @@ test("keeps working when storage is unavailable, and says so", async ({ page }) 
   await page.goto("/resumes");
   await expect(page.getByText("nothing will be saved when you close this tab")).toBeVisible();
   await page.getByRole("button", { name: "Try it with sample data" }).click();
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
   await expect(page.getByText("Not saved").filter({ visible: true })).toBeVisible();
 });
 
 test("reports full storage, keeps the edit, and recovers", async ({ page }) => {
   await openSample(page);
-  await openVersion(page, "Northbeam");
+  await openVersion(page, "Google");
   await saved(page);
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put;

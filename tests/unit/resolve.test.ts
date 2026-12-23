@@ -22,7 +22,7 @@ describe("links", () => {
 describe("resolved resume", () => {
   it("is empty but valid with no data", () => {
     const state = applyAction(EMPTY_STATE, { type: "version/create", id: "v", name: "Blank", role: "", include: "everything" });
-    expect(resolveResume(state, state.versions.v!)).toEqual({ name: "", contact: [], sections: [] });
+    expect(resolveResume(state, state.versions.v!)).toEqual({ name: "", contact: [], links: [], sections: [], gap: 12 });
   });
 
   it("groups skills by label in the order they first appear, and skips blank items", () => {

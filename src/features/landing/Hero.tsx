@@ -13,7 +13,7 @@ import { ScaledPage } from "@/resume/ScaledPage";
 import { ButtonLink } from "@/ui/controls";
 
 const PX_PER_MM = 96 / 25.4;
-const LINES = ["One library.", "A resume cut", "for every job."];
+const LINES = ["Make the right", "resume for", "every job."];
 const step = (i: number) => ({ "--i": i }) as CSSProperties;
 
 export function Hero({ sample }: { sample: AppState }) {
@@ -37,13 +37,13 @@ export function Hero({ sample }: { sample: AppState }) {
           ))}
         </h1>
         <p className="rise mt-7 max-w-[46ch] text-[19px] text-[#e3eeeb]" style={step(6)}>
-          Keep your jobs, projects and bullets in one place, then choose what each resume shows. Correct a bullet once and every resume that uses it is corrected too.
+          Write down your jobs, projects and skills once. For each job you apply to, tick the parts that fit and save a clean PDF that fits on one page.
         </p>
         <div className="rise mt-8 flex flex-wrap items-center gap-x-6 gap-y-3" style={step(8)}>
           <span className="big-button">
             <ButtonLink href="/resumes?new">Start a resume</ButtonLink>
           </span>
-          <p className="text-[15px] text-mist">No account. Your data stays in this browser.</p>
+          <p className="text-[15px] text-mist">Free, with no sign-up. Your details stay on your device.</p>
         </div>
       </div>
 

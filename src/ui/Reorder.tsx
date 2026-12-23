@@ -18,6 +18,9 @@ interface Place {
 
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
+/** A dragged item starts sliding from where it was let go. */
+const dropped = (node: HTMLElement) => (node.style.transform ? new DOMMatrix(node.style.transform).m42 : 0);
+
 /**
  * A list whose items slide to their new places, ease in when added and fade out when removed.
  * It is a class because only getSnapshotBeforeUpdate can read the old positions at the right
@@ -29,7 +32,7 @@ export class Reorder extends Component<Props> {
   private places(): Map<string, Place> {
     const places = new Map<string, Place>();
     for (const node of Array.from(this.list.current?.children ?? []))
-      if (node instanceof HTMLElement && node.dataset.flip) places.set(node.dataset.flip, { node, top: node.offsetTop, left: node.offsetLeft, width: node.offsetWidth });
+      if (node instanceof HTMLElement && node.dataset.flip) places.set(node.dataset.flip, { node, top: node.offsetTop + dropped(node), left: node.offsetLeft, width: node.offsetWidth });
     return places;
   }
 

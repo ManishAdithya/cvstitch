@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useState } from "react";
-import { newBullet, newItem, newProfile } from "@/domain/factory";
+import { newBullet, newId, newItem, newProfile } from "@/domain/factory";
+import { displayUrl } from "@/domain/links";
 import { dateRange, getProfile, itemDetail, itemTitle, liveBullets, liveItems } from "@/domain/queries";
 import { SECTION_TITLES } from "@/domain/resolveResume";
 import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
@@ -118,7 +119,7 @@ function ProfileTab({ version, onEdit }: { version: Version; onEdit: () => void 
         </TextButton>
       </div>
       <p className="text-[15px] text-sage [overflow-wrap:anywhere]">{[profile.headline, profile.location, profile.phone, profile.email].filter((part) => part.trim()).join(", ")}</p>
-      <h3 className="mt-6 text-[15px] font-semibold">Summary</h3>
+      <h3 className="mt-6 text-[15px] font-semibold">{SECTION_TITLES.summary}</h3>
       {profile.summary.trim() ? (
         <div className="mt-2 flex items-start gap-3">
           <input id="show-summary" type="checkbox" className="check mt-0.5" checked={version.showSummary} onChange={(event) => dispatch({ type: "version/toggleSummary", id: version.id, on: event.target.checked })} />
@@ -127,8 +128,22 @@ function ProfileTab({ version, onEdit }: { version: Version; onEdit: () => void 
           </label>
         </div>
       ) : (
-        <p className="mt-1 text-sage">No summary yet. Add one with Edit details.</p>
+        <p className="mt-1 text-sage">Nothing here yet. Add a short introduction with Edit details.</p>
       )}
+      <h3 className="mt-6 text-[15px] font-semibold">Website links</h3>
+      <ul className="mt-1 text-[15px] text-sage [overflow-wrap:anywhere]">
+        {profile.links.map((link) => (
+          <li key={link.id}>{link.label.trim() || displayUrl(link.url) || "Empty link"}</li>
+        ))}
+      </ul>
+      <TextButton
+        onClick={() => {
+          dispatch({ type: "item/update", id: PROFILE_ID, patch: { links: [...profile.links, { id: newId(), label: "", url: "" }] } });
+          onEdit();
+        }}
+      >
+        Add a website link
+      </TextButton>
     </div>
   );
 }
@@ -236,6 +251,11 @@ const Entry = memo(function Entry({ versionId, itemId, index, count, selected, o
           >
             Add a bullet
           </TextButton>
+          {item.kind === "project" && (
+            <TextButton className="ml-6" aria-label={`${item.url || item.website ? "Edit" : "Add"} links for ${title}`} onClick={() => onEdit(itemId)}>
+              {item.url || item.website ? "Edit links" : "Add links"}
+            </TextButton>
+          )}
         </>
       )}
       {hasBullets && !on && live.length > 0 && (

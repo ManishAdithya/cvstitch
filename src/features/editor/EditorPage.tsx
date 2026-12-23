@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isBlank, itemTitle, liveItems } from "@/domain/queries";
-import { resolveResume } from "@/domain/resolveResume";
+import { resolveResume, sectionTitle } from "@/domain/resolveResume";
 import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
 import type { AppState, Id, SectionKind, Version } from "@/domain/types";
 import { Preview } from "@/features/preview/Preview";
@@ -105,12 +105,16 @@ function Editor({ versionId }: { versionId: Id }) {
 
   if (!version || !doc) return null;
   const over = overflow?.lines ?? 0;
-  const empty = !doc.name && !doc.contact.length && !doc.sections.length;
+  const empty = !doc.name && !doc.contact.length && !doc.links.length && !doc.sections.length;
   const print = () => {
     setConfirming(false);
     void store.save();
     // Lets a closing dialog leave the page first: the print window blocks everything.
     setTimeout(() => window.print(), 50);
+  };
+  const placeSection = (section: SectionKind, before: SectionKind | undefined) => {
+    dispatch({ type: "version/placeSection", id: versionId, section, before });
+    announce(`${sectionTitle(version, section)} moved`);
   };
   const openSection = (kind: SectionKind) => {
     openTab(kind === "summary" ? "profile" : kind);
@@ -141,19 +145,19 @@ function Editor({ versionId }: { versionId: Id }) {
         </Button>
       </header>
 
-      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 outline-none desk:grid desk:grid-cols-[430px_minmax(0,1fr)_230px]">
+      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 outline-none desk:grid desk:grid-cols-[400px_minmax(0,1fr)_260px]">
         <section aria-label="Library" data-thread-scroll="" className={`on-light scroll relative h-full overflow-y-auto desk:enter-left ${pane("library")}`}>
           <LibraryPane version={version} tab={tab} onTab={openTab} selected={selected} onSelect={select} />
         </section>
         {/* Hidden on a phone, the page keeps its layout, so overflow is still measured while editing. */}
         <aside aria-label="Resume preview" className={`relative h-full min-h-0 ${view === "preview" ? "max-desk:appear" : "max-desk:invisible max-desk:absolute max-desk:inset-0 max-desk:-z-10"}`}>
           <Morph doc={doc} className="h-full desk:enter-page">
-            <Preview doc={doc} active={selected} onOverflow={setOverflow} />
+            <Preview doc={doc} active={selected} onOverflow={setOverflow} onPlaceSection={placeSection} />
           </Morph>
           {empty && <p className="absolute inset-x-0 top-1/4 mx-auto max-w-[24ch] text-center text-[17px] text-ink">Add your name in the library, then choose what to include.</p>}
         </aside>
         <section aria-label="Sections" className={`on-dark scroll h-full overflow-y-auto p-5 desk:enter-right ${pane("sections")}`}>
-          <SectionsPane version={version} overflow={overflow} onOpen={openSection} />
+          <SectionsPane version={version} overflow={overflow} onOpen={openSection} onPlace={placeSection} />
         </section>
       </main>
 

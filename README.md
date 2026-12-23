@@ -6,7 +6,7 @@ Keep one library of your experience and build a tailored, one-page resume from i
 
 **The problem.** Each application needs a slightly different resume. Copying files means every correction has to be repeated in every copy. In CVStitch, resumes point to shared library items, so one fix reaches all of them, and any resume can still use its own wording.
 
-There is no backend, account or AI service. Data stays in the browser's IndexedDB. All sample data is made up.
+There is no backend, account or AI service. Data stays in the browser's IndexedDB. The sample person and work history are made up. Company names on the sample resumes are only examples.
 
 ## Run it
 
@@ -71,7 +71,11 @@ tests/          unit, e2e, performance
 
 **Landing page.** Its demos run the app's own reducer, template and overflow check on sample data held in memory. Nothing typed there is saved.
 
-**Later features.** Order is stored as lists, which suits drag and drop. All changes pass through one pure function, which suits undo. `.tex` export and keyword matching can read the output of `resolveResume`.
+**Dragging sections.** `useDragOrder` serves both the section list and the page. It uses pointer events and only shows where the section would land, so nothing is reordered or measured until the drop. The up and down buttons do the same from the keyboard. On a touch screen, dragging works from the handles in the list.
+
+**Headings and spacing.** Both are optional fields on a resume, so data and backups saved before they existed still load.
+
+**Later features.** All changes pass through one pure function, which suits undo. `.tex` export and keyword matching can read the output of `resolveResume`.
 
 ## Measured performance
 
@@ -79,12 +83,12 @@ tests/          unit, e2e, performance
 
 | Typing in | Speed | Key press: median | 95% within | Slowest | Preview updated: median | 95% within |
 |---|---|---|---|---|---|---|
-| Library bullet | Normal | 3 ms | 4 ms | 7 ms | not shown there | |
-| Resume with 5 projects, 30 bullets | Normal | 13 ms | 19 ms | 22 ms | 15 ms | 79 ms |
-| Resume with all 50 projects, 300 bullets | Normal | 14 ms | 23 ms | 29 ms | 16 ms | 82 ms |
-| Library bullet | 4x slower | 17 ms | 25 ms | 41 ms | not shown there | |
-| Resume with 5 projects, 30 bullets | 4x slower | 28 ms | 42 ms | 65 ms | 30 ms | 108 ms |
-| Resume with all 50 projects, 300 bullets | 4x slower | 34 ms | 47 ms | 64 ms | 38 ms | 123 ms |
+| Library bullet | Normal | 2 ms | 4 ms | 5 ms | not shown there | |
+| Resume with 5 projects, 30 bullets | Normal | 13 ms | 19 ms | 28 ms | 14 ms | 78 ms |
+| Resume with all 50 projects, 300 bullets | Normal | 15 ms | 21 ms | 22 ms | 16 ms | 81 ms |
+| Library bullet | 4x slower | 11 ms | 17 ms | 20 ms | not shown there | |
+| Resume with 5 projects, 30 bullets | 4x slower | 22 ms | 28 ms | 46 ms | 24 ms | 90 ms |
+| Resume with all 50 projects, 300 bullets | 4x slower | 35 ms | 55 ms | 76 ms | 38 ms | 118 ms |
 
 "4x slower" uses Chromium's processor throttling to imitate a weaker device. It is not a test on a real phone.
 
@@ -98,4 +102,4 @@ tests/          unit, e2e, performance
 - If two tabs edit the same item at the same moment, the last save wins.
 - One resume template, and A4 only.
 - A resume card's fabric follows its position in the list, so deleting a resume can change the colour of later ones.
-- Not in version 1: drag and drop, undo, `.tex` export and keyword matching.
+- Not in version 1: dragging items inside a section, undo, `.tex` export and keyword matching.

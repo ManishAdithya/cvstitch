@@ -14,5 +14,6 @@ export const DrawnTick = ({ size = 16 }: { size?: number }) => (
     <path className="draw" pathLength={1} d="M3.5 9.5l3.7 3.7L14.5 5" />
   </svg>
 );
+export const Pencil = icon("M3.5 14.5l.8-3.3 7.4-7.4 2.5 2.5-7.4 7.4zM10.2 5.3l2.5 2.5");
 export const Plus = icon("M9 3v12M3 9h12");
 export const Warning = icon("M9 2.5L16.2 15H1.8zM9 7v4M9 12.4v1.2");

@@ -30,8 +30,8 @@ test("switches the example resume and leaves no copies behind", async ({ page })
   await page.goto("/");
   const example = page.locator("main .resume").first();
   await expect(example.locator(".entry h3")).toHaveCount(9);
-  await page.getByRole("button", { name: /^Lumen Maps/ }).click();
-  await expect(page.getByRole("button", { name: /^Lumen Maps/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^VISA/ }).click();
+  await expect(page.getByRole("button", { name: /^VISA/ })).toHaveAttribute("aria-pressed", "true");
   await expect(example.getByText("Gridnotes")).toBeVisible();
   await expect(example.locator("[data-ghost]")).toHaveCount(0);
   await expect(example.locator(".entry h3")).toHaveCount(6);
@@ -39,17 +39,17 @@ test("switches the example resume and leaves no copies behind", async ({ page })
 
 test("corrects every example that follows the library, and saves nothing", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("A bullet in your library").fill("Typed on the landing page.");
-  const copies = page.getByRole("region", { name: "Correct it once" });
+  await page.getByLabel("One line from your work experience").fill("Typed on the landing page.");
+  const copies = page.getByRole("region", { name: "Fix a mistake once" });
   await expect(copies.locator(".resume").getByText("Typed on the landing page.")).toHaveCount(2);
-  await expect(copies.getByText("Reworded for this resume")).toHaveCount(1);
+  await expect(copies.getByText("Has its own wording", { exact: true })).toHaveCount(1);
   await page.goto("/resumes");
   await expect(page.getByText("No resumes yet")).toBeVisible();
 });
 
 test("shows what fits as projects are switched off and on", async ({ page }) => {
   await page.goto("/");
-  const demo = page.getByRole("region", { name: "Know what fits" });
+  const demo = page.getByRole("region", { name: "Keep it to one page" });
   await expect(demo.getByRole("status")).toHaveText(/lines over/);
   await demo.getByRole("checkbox", { name: /Gridnotes/ }).uncheck();
   await expect(demo.getByRole("status")).toHaveText("Fits");
@@ -62,17 +62,17 @@ test("offers sample data without replacing real work", async ({ page }) => {
   await page.getByRole("button", { name: "Delete General" }).click();
   await page.getByRole("button", { name: "Delete resume" }).click();
   await page.goto("/");
-  await page.getByRole("button", { name: "Look around with sample data" }).click();
+  await page.getByRole("button", { name: "See an example first" }).click();
   await expect(page.getByRole("heading", { name: "My resumes" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^General/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /^Northbeam/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /^Google/ })).toHaveCount(1);
 });
 
 test("measures correctly while lines are still moving", async ({ page }) => {
   await openSample(page);
   await page.getByRole("link", { name: /^General/ }).click();
   const status = page.getByRole("main").getByRole("status");
-  await expect(status).toContainText("3 lines over");
+  await expect(status).toContainText("2 lines over");
   await page.getByRole("button", { name: "Projects", exact: true }).click();
   const box = page.getByRole("checkbox", { name: /^Gridnotes/ });
   // Several changes inside one animation must end on the same answer.
@@ -83,15 +83,15 @@ test("measures correctly while lines are still moving", async ({ page }) => {
       if (!--left) resolve(clearInterval(timer));
     }, 70);
   }));
-  await expect(status).toContainText("3 lines over");
+  await expect(status).toContainText("2 lines over");
   await expect(page.locator("aside [data-ghost]")).toHaveCount(0);
 });
 
 test("stays still when reduced motion is requested", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Lumen Maps/ }).click();
-  await page.getByRole("region", { name: "The details" }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: /^VISA/ }).click();
+  await page.getByRole("region", { name: "Good to know" }).scrollIntoViewIfNeeded();
   const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().duration) > 10).map((a) => (a as CSSAnimation).animationName ?? "scripted"));
   expect(moving).toEqual([]);
 });

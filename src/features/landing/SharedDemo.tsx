@@ -23,16 +23,16 @@ export function SharedDemo({ sample }: { sample: AppState }) {
     <section aria-labelledby={`${id}-title`} className="mx-auto max-w-[1440px] px-5 py-20 split:px-10 split:py-28">
       <Reveal>
         <h2 id={`${id}-title`} className="display max-w-[14ch] text-[clamp(42px,6.6vw,96px)]">
-          Correct it once
+          Fix a mistake once
         </h2>
-        <p className="mt-5 max-w-[58ch] text-[19px] text-[#e3eeeb]">Resumes point to your library instead of copying it. Change the bullet below and watch the pages. {own && `${own.name} has its own wording, so it stays as it is.`}</p>
+        <p className="mt-5 max-w-[58ch] text-[19px] text-[#e3eeeb]">You don’t have to open every resume to correct one line. Try it: change the text below and watch the resumes update. {own && `The ${own.name} resume has its own wording, so it stays the same.`}</p>
       </Reveal>
       <div className="relative mt-10">
         <Threads ids={versions.filter((version) => version !== own).map((version) => version.id)} revision={state} />
         <Reveal from="drop" className="relative z-[2] mx-auto max-w-[760px]">
           <div data-source="" className="on-light rounded-[5px] p-4 sm:p-5">
             <label htmlFor={id} className="text-[15px] font-bold">
-              A bullet in your library
+              One line from your work experience
             </label>
             <textarea
               id={id}
@@ -69,8 +69,8 @@ function Copy({ state, versionId, bulletId, index, reworded }: { state: AppState
       <div className="swatch-edge relative mx-auto mt-6 max-w-[380px]">
         <div className={`swatch px-4 pb-6 pt-3.5 ${fabric.dark ? "text-onthread" : "text-paper"}`} style={{ backgroundColor: fabric.color, backgroundImage: fabric.image }}>
           <h3 className="heading text-[20px]">{version.name}</h3>
-          <p className="mt-1 text-[15px] [overflow-wrap:anywhere]">{bulletText(state, version, bulletId) || "Empty bullet"}</p>
-          <p className="mt-2 text-[14px] font-bold">{reworded ? "Reworded for this resume" : "Follows your library"}</p>
+          <p className="mt-1 text-[15px] [overflow-wrap:anywhere]">{bulletText(state, version, bulletId) || "Nothing written"}</p>
+          <p className="mt-2 text-[14px] font-bold">{reworded ? "Has its own wording" : "Updates by itself"}</p>
         </div>
       </div>
     </div>

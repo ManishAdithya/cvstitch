@@ -25,7 +25,7 @@ export function newItem(kind: ListKind): ListItem {
     case "experience":
       return { ...base, kind, organisation: "", role: "", start: "", end: "" };
     case "project":
-      return { ...base, kind, name: "", tech: "", url: "" };
+      return { ...base, kind, name: "", tech: "", url: "", website: "" };
     case "skill":
       return { ...base, kind, name: "", group: "" };
     case "education":

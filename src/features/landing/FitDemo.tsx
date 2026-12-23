@@ -25,9 +25,9 @@ export function FitDemo({ sample }: { sample: AppState }) {
     <section aria-labelledby={`${id}-title`} className="mx-auto grid max-w-[1440px] items-center gap-x-12 gap-y-10 px-5 py-20 split:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] split:px-10 split:py-28">
       <Reveal from="left">
         <h2 id={`${id}-title`} className="display text-[clamp(42px,6vw,88px)]">
-          Know what fits
+          Keep it to one page
         </h2>
-        <p className="mt-5 max-w-[48ch] text-[19px] text-[#e3eeeb]">The page is measured as you work, so you can see the exact line where it runs out. Untick a project to make room.</p>
+        <p className="mt-5 max-w-[48ch] text-[19px] text-[#e3eeeb]">CVStitch tells you when your resume is too long, and shows where the page ends. Try it: untick a project to make it fit.</p>
         <div className="on-light mt-8 rounded-[5px] p-5 sm:p-6">
           <p role="status" className="display min-h-[1.1em] text-[clamp(40px,4.4vw,60px)]">
             <span key={over ? "over" : "fits"} className="pop inline-block">

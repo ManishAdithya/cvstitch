@@ -30,7 +30,7 @@ const resumeExtended = localFont({
 
 export const metadata: Metadata = {
   title: { default: "CVStitch", template: "%s · CVStitch" },
-  description: "Keep one library of your experience and build a one-page resume for each job. Everything stays in your browser.",
+  description: "Write your experience once, pick what suits each job, and save a clean one-page resume as a PDF. Free, with no sign-up.",
 };
 export const viewport: Viewport = { themeColor: "#0a3633" };
 

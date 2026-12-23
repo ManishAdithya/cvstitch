@@ -1,4 +1,4 @@
-import { LIST_KINDS, PROFILE_ID, SECTION_KINDS } from "./types";
+import { GAP, LIST_KINDS, PROFILE_ID, SECTION_KINDS } from "./types";
 import type { AppState, Id, LibraryItem, ListKind, SectionKind, Version } from "./types";
 
 export const BACKUP_APP = "cvstitch";
@@ -78,6 +78,8 @@ export function parseBackup(json: string): ImportResult {
       item.deletedAt = entry.deletedAt;
     }
     for (const field of TEXT_FIELDS[kind]) item[field] = text(entry, field, where);
+    // Added later, so older backups do not have it.
+    if (kind === "project") item.website = entry.website === undefined ? "" : text(entry, "website", where);
     if (kind === "bullet") {
       if (!isId(entry.parentId)) return void errors.push(`${where} does not say which job or project it belongs to.`);
       item.parentId = entry.parentId;
@@ -115,6 +117,11 @@ export function parseBackup(json: string): ImportResult {
     if (typeof entry.showSummary !== "boolean") return void errors.push(`${where}: "showSummary" should be true or false.`);
     const order = entry.sectionOrder;
     if (!Array.isArray(order) || order.length !== SECTION_KINDS.length || !SECTION_KINDS.every((kind) => order.includes(kind))) return void errors.push(`${where} has an invalid section order.`);
+    const { gap, titles: rawTitles } = entry;
+    if (gap !== undefined && (typeof gap !== "number" || !(gap >= GAP.min && gap <= GAP.max))) return void errors.push(`${where} has an invalid section spacing.`);
+    if (rawTitles !== undefined && !isObject(rawTitles)) return void errors.push(`${where} has invalid headings.`);
+    const titles: Version["titles"] = {};
+    for (const kind of SECTION_KINDS) if (rawTitles && Object.hasOwn(rawTitles, kind)) titles[kind] = text(rawTitles, kind, where);
     const { lists: rawLists, bullets: rawBullets, overrides: rawOverrides } = entry;
     if (!isObject(rawLists) || !isObject(rawBullets) || !isObject(rawOverrides)) return void errors.push(`${where} is missing its contents.`);
 
@@ -147,6 +154,8 @@ export function parseBackup(json: string): ImportResult {
       updatedAt: entry.updatedAt,
       showSummary: entry.showSummary,
       sectionOrder: [...order] as SectionKind[],
+      ...(rawTitles === undefined ? {} : { titles }),
+      ...(gap === undefined ? {} : { gap }),
       lists,
       bullets,
       overrides,

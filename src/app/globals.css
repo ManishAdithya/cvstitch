@@ -152,6 +152,25 @@
     animation: sew 320ms ease-out both;
     animation-delay: calc(var(--i, 0) * 55ms);
   }
+  /* Sections on the page can be picked up. Outlines take no space, so nothing moves. */
+  .arrange {
+    user-select: none;
+  }
+  .arrange .resume [data-section] {
+    cursor: grab;
+    outline: 1.5pt dashed transparent;
+    outline-offset: 3pt;
+    transition: outline-color 150ms;
+  }
+  @media (hover: hover) {
+    .arrange:not(.arranging) .resume [data-section]:hover {
+      outline-color: var(--color-thread);
+    }
+  }
+  .arranging,
+  .arranging * {
+    cursor: grabbing !important;
+  }
   /* Headline lines slide up from behind an edge. The padding leaves room for descenders. */
   .line-mask {
     display: block;

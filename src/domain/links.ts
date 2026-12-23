@@ -15,6 +15,16 @@ export function safeHref(value: string): string | undefined {
   }
 }
 
+export type LinkIcon = "linkedin" | "github" | "website";
+/** Chooses the icon shown before a link at the top of the resume. */
+export function linkIcon(value: string): LinkIcon {
+  const href = safeHref(value);
+  const host = href ? new URL(href).hostname : "";
+  if (/(^|\.)linkedin\.com$/.test(host)) return "linkedin";
+  if (/(^|\.)github\.com$/.test(host)) return "github";
+  return "website";
+}
+
 export const mailHref = (email: string) => (/^[^\s@]+@[^\s@]+$/.test(email.trim()) ? `mailto:${email.trim()}` : undefined);
 
 export const displayUrl = (url: string) => url.trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
