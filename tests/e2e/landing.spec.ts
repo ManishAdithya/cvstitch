@@ -22,7 +22,7 @@ test("always shows whole resumes, at every window size", async ({ page }) => {
       });
     });
     expect(cropped).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
 });
 

@@ -34,7 +34,7 @@ export function Landing({ sample }: { sample: AppState }) {
     <div className="mat relative flex-1 overflow-clip">
       <Crosshair />
       <header className="on-dark relative z-20 flex min-h-16 items-center justify-between px-5 split:px-10">
-        <Logo href="/" />
+        <Logo />
         <Link href="/resumes" className="flex min-h-11 items-center text-[15px] font-semibold text-mist transition-colors hover:text-paper">
           My resumes
         </Link>

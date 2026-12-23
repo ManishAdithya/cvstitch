@@ -62,7 +62,7 @@ function Library({ item, kind }: { item: Id | null; kind: string | null }) {
   return (
     <Page>
       <div className="mx-auto grid max-w-[1360px] items-start gap-x-8 px-5 pb-16 split:grid-cols-[minmax(0,1fr)_minmax(340px,440px)] split:px-10">
-        <div className={current ? "max-split:hidden" : ""}>
+        <div className={`min-w-0 ${current ? "max-split:hidden" : ""}`}>
           <h1 className="display rise pb-7 pt-9 text-[clamp(48px,8vw,88px)]">Library</h1>
           <nav aria-label="Library sections" className="scroll overflow-x-auto">
             <ul className="flex w-max gap-1">

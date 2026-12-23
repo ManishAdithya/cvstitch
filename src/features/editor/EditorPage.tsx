@@ -20,6 +20,7 @@ import { Button, ButtonLink } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 import { downloadFile, fileName } from "@/ui/download";
 import { announce, focusLater } from "@/ui/focus";
+import { Home } from "@/ui/icons";
 import { Logo, Page, SaveNote } from "@/ui/Shell";
 import type { DragType } from "@/ui/useDragOrder";
 import { UndoButtons } from "@/ui/Undo";
@@ -144,19 +145,23 @@ function Editor({ versionId }: { versionId: Id }) {
 
   return (
     <div data-editor="" className="mat flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="on-dark z-20 flex min-h-16 flex-none items-center gap-x-6 gap-y-0 px-4 sm:px-6">
-        <Logo href="/resumes" />
-        <div className="flex min-w-0 flex-1 items-baseline gap-3">
+      <header className="on-dark z-20 flex min-h-16 flex-none items-center gap-x-3 px-4 sm:gap-x-6 sm:px-6">
+        <Logo className="max-sm:hidden" />
+        <nav aria-label="Main" className="flex items-center gap-1 whitespace-nowrap text-[15px] font-semibold text-mist max-sm:-ml-3 sm:gap-6">
+          <Link href="/" className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 transition-colors hover:text-paper">
+            <Home size={17} />
+            <span className="max-sm:sr-only">Home</span>
+          </Link>
+          <Link href="/resumes" className="flex min-h-11 items-center transition-colors hover:text-paper">
+            My resumes
+          </Link>
+        </nav>
+        <div className="flex min-w-0 flex-1 items-baseline gap-3 sm:border-l sm:border-mist/35 sm:pl-6">
           <h1 className="heading truncate text-[17px] sm:text-[19px]" title={name}>
             {name}
           </h1>
           <p className="truncate text-[15px] text-mist max-sm:hidden">{version.role}</p>
         </div>
-        <nav aria-label="Main" className="flex gap-6 text-[15px] font-semibold max-split:hidden">
-          <Link href="/resumes" className="flex min-h-11 items-center text-mist transition-colors hover:text-paper">
-            My resumes
-          </Link>
-        </nav>
         <span className="flex items-center gap-4 max-desk:hidden">
           <UndoButtons />
           <SaveNote />
