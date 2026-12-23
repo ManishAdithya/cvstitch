@@ -9,7 +9,7 @@ import { fabricFor } from "@/features/resumes/fabrics";
 import { dispatch, store } from "@/state/store";
 import { Button, ButtonLink } from "@/ui/controls";
 import { Crosshair, Reveal } from "@/ui/motion";
-import { Logo } from "@/ui/Shell";
+import { Logo } from "@/ui/Logo";
 import { FitDemo } from "./FitDemo";
 import { Hero } from "./Hero";
 import { SharedDemo } from "./SharedDemo";

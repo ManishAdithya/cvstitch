@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useSaveStatus } from "@/state/store";
+import { Logo } from "./Logo";
 import { UndoButtons } from "./Undo";
 import { Crosshair } from "./motion";
 import { DrawnTick, Home, Warning } from "./icons";
@@ -14,14 +15,6 @@ const PAGES = [
   { href: "/library", label: "Library" },
   { href: "/backup", label: "Backup" },
 ];
-
-export function Logo({ className = "" }: { className?: string }) {
-  return (
-    <Link href="/" className={`flex min-h-11 items-center text-[22px] font-extrabold tracking-[-0.045em] ${className}`}>
-      CVStitch
-    </Link>
-  );
-}
 
 const STATUS: Record<Exclude<ReturnType<typeof useSaveStatus>, "saved">, string> = { loading: "Opening", saving: "Saving", failed: "Not saved", unavailable: "Not saved" };
 
