@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { applyAction } from "@/domain/actions";
 import type { Action } from "@/domain/actions";
+import { NO_HISTORY, record, redo, undo } from "@/domain/history";
 import { EMPTY_STATE } from "@/domain/types";
-import type { AppState } from "@/domain/types";
+import type { AppState, Id } from "@/domain/types";
 import { noteExisting, noteSave } from "./safety";
 import { openDatabase, readAll, writeChanges } from "@/storage/database";
 
@@ -17,8 +18,16 @@ export type SaveStatus =
 
 /** Groups keystrokes into one write. Every other change is written at once. */
 const SAVE_DELAY = 250;
-const TYPING = new Set<Action["type"]>(["item/update", "version/override", "version/renameSection", "version/setGap"]);
+const TYPING = new Set<Action["type"]>(["item/update", "version/override", "version/renameSection", "version/setGap", "version/setJob"]);
+/** Offers an undo right where the change happened, for changes that take something away. */
+const NOTED = new Set<Action["type"]>(["item/delete", "version/delete", "version/removeReference", "state/replace"]);
 const isTyping = (action: Action) => TYPING.has(action.type);
+
+export interface Note {
+  text: string;
+  button: "Undo" | "Redo";
+}
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * Holds the data in memory and mirrors it to IndexedDB.
@@ -27,6 +36,10 @@ const isTyping = (action: Action) => TYPING.has(action.type);
 class AppStore {
   state: AppState = EMPTY_STATE;
   status: SaveStatus = "loading";
+  history = NO_HISTORY;
+  note?: Note;
+  /** True until the current click or key press has been handled. */
+  private together = false;
   private saved: AppState = EMPTY_STATE;
   private db?: IDBDatabase;
   private timer?: ReturnType<typeof setTimeout>;
@@ -81,14 +94,50 @@ class AppStore {
   dispatch = (action: Action) => {
     const next = applyAction(this.state, action);
     if (next === this.state) return;
+    // Loading the example into an empty browser is a start, not a loss.
+    const noted = NOTED.has(action.type) && (action.type !== "state/replace" || Object.keys(this.state.items).length > 0);
+    this.history = record(this.history, this.state, action, Date.now(), this.together);
+    this.note = noted ? { text: capital(this.history.past.at(-1)?.label ?? ""), button: "Undo" } : undefined;
+    if (!this.together) {
+      this.together = true;
+      queueMicrotask(() => (this.together = false));
+    }
+    // Waiting would leave a moment in which closing the tab relies on the browser's closing events.
+    this.change(next, isTyping(action));
+  };
+
+  private change(next: AppState, wait = false) {
     this.state = next;
     if (this.db) {
       if (this.status === "saved") this.status = "saving";
       clearTimeout(this.timer);
-      // Waiting would leave a moment in which closing the tab relies on the browser's closing events.
-      if (isTyping(action)) this.timer = setTimeout(() => void this.save(), SAVE_DELAY);
+      if (wait) this.timer = setTimeout(() => void this.save(), SAVE_DELAY);
       else void this.save();
     }
+    this.emit();
+  }
+
+  private travel(result: ReturnType<typeof redo>, button: Note["button"]) {
+    if (!result) return;
+    this.history = result.history;
+    this.note = { text: `${button === "Redo" ? "Undone" : "Redone"}: ${result.label}`, button };
+    this.change(result.state);
+  }
+  undo = () => this.travel(undo(this.history, this.state), "Redo");
+  redo = () => this.travel(redo(this.history), "Undo");
+
+  /** Forgets a new item that was left empty, as if it had never been added. False if anything happened since. */
+  takeBack = (id: Id): boolean => {
+    const last = this.history.past.at(-1);
+    if (last?.added !== id) return false;
+    this.history = { past: this.history.past.slice(0, -1), future: [] };
+    this.change(last.before);
+    return true;
+  };
+
+  clearNote = () => {
+    if (!this.note) return;
+    this.note = undefined;
     this.emit();
   };
 
@@ -120,6 +169,9 @@ class AppStore {
     const before = this.state;
     const latest = await readAll(this.db).catch(() => undefined);
     if (!latest || this.state !== before) return;
+    // Going back to an older state would also remove what the other tab has just done.
+    this.history = NO_HISTORY;
+    this.note = undefined;
     this.state = this.saved = latest;
     this.emit();
   }
@@ -136,6 +188,13 @@ export function useApp<T>(selector: (state: AppState) => T): T {
     () => selector(EMPTY_STATE),
   );
 }
+
+/** What undo and redo would do now, or an empty string. */
+export const useHistory = () => ({
+  undo: useSyncExternalStore(store.subscribe, () => store.history.past.at(-1)?.label ?? "", () => ""),
+  redo: useSyncExternalStore(store.subscribe, () => store.history.future.at(-1)?.step.label ?? "", () => ""),
+});
+export const useNote = () => useSyncExternalStore(store.subscribe, () => store.note, () => undefined);
 
 export function useSaveStatus(): SaveStatus {
   return useSyncExternalStore(

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { downloadBackup } from "@/features/backup/download";
 import { SafetyNotice } from "@/features/backup/SafetyNotice";
 import { store, useSaveStatus } from "@/state/store";
+import { UndoNote, useUndoKeys } from "./Undo";
 import { ANNOUNCER_ID } from "./focus";
 
 export function AppRoot({ children }: { children: ReactNode }) {
@@ -13,9 +14,10 @@ export function AppRoot({ children }: { children: ReactNode }) {
   // The landing page needs no data, so it never waits for storage.
   const landing = usePathname() === "/";
   useEffect(() => void store.start(), []);
+  useUndoKeys(!landing);
   const failed = status === "failed" || status === "unavailable";
   return (
-    <div className="flex min-h-dvh flex-col has-data-editor:h-dvh">
+    <div className="group/app flex min-h-dvh flex-col has-data-editor:h-dvh">
       <a href="#main" className="absolute left-4 top-0 z-50 -translate-y-full bg-paper px-4 py-3 font-semibold text-ink focus:translate-y-4">
         Skip to content
       </a>
@@ -48,6 +50,7 @@ export function AppRoot({ children }: { children: ReactNode }) {
       ) : (
         children
       )}
+      {!landing && <UndoNote />}
       <div id={ANNOUNCER_ID} aria-live="polite" className="sr-only" />
     </div>
   );

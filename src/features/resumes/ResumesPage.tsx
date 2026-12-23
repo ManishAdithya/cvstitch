@@ -9,7 +9,7 @@ import { resolveResume } from "@/domain/resolveResume";
 import { sampleState } from "@/domain/sample";
 import type { Version } from "@/domain/types";
 import { dispatch, useApp } from "@/state/store";
-import { Button } from "@/ui/controls";
+import { Button, ButtonLink } from "@/ui/controls";
 import { announce } from "@/ui/focus";
 import { Plus } from "@/ui/icons";
 import { Reorder } from "@/ui/Reorder";
@@ -37,9 +37,14 @@ export function ResumesPage() {
         <div className="flex flex-wrap items-end justify-between gap-5 pb-9 pt-9">
           <h1 className="display rise text-[clamp(48px,8vw,88px)]">My resumes</h1>
           {versions.length > 0 && (
+            <div className="on-dark flex flex-wrap gap-3">
+              <ButtonLink tone="line" href="/import">
+                Import a resume
+              </ButtonLink>
             <Button onClick={() => setCreating(true)}>
               <Plus /> New resume
             </Button>
+            </div>
           )}
         </div>
         {versions.length === 0 ? (
@@ -123,6 +128,9 @@ function Empty({ libraryEmpty, onCreate }: { libraryEmpty: boolean; onCreate: ()
       </p>
       <div className="flex flex-wrap gap-3">
         <Button onClick={onCreate}>New resume</Button>
+        <ButtonLink tone="line" href="/import">
+          Import a resume
+        </ButtonLink>
         {libraryEmpty && (
           <Button tone="line" onClick={() => dispatch({ type: "state/replace", state: sampleState() })}>
             Try it with sample data

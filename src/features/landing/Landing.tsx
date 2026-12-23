@@ -21,7 +21,8 @@ const STEPS = [
 ] as const;
 
 const DETAILS = [
-  ["PDF", "A normal A4 file. The text can be selected and your links can be clicked."],
+  ["PDF", "A normal A4 file. The text can be selected and your links can be clicked. You can also download a Word or LaTeX file."],
+  ["Job match", "Paste a job post to see which of its keywords are on your resume, and which are missing."],
   ["Your style", "Rename the headings, move the sections and change the space between them."],
   ["Private", "Nothing is uploaded. Everything you type is saved in this browser, on this device."],
   ["Backup", "Download everything as one file, to keep it safe or move it to another computer."],

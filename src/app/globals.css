@@ -163,18 +163,18 @@
     --cursor-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%2312302d' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grab;
     --cursor-moving: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%23d63a18' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grabbing;
   }
-  /* Sections on the page can be picked up. Outlines take no space, so nothing moves. */
+  /* Everything on the page can be picked up. Only the innermost thing under the pointer is outlined. Outlines take no space, so nothing moves. */
   .arrange {
     user-select: none;
   }
-  .arrange .resume [data-section] {
+  .arrange .resume [data-drag] {
     cursor: var(--cursor-move);
     outline: 1.5pt dashed transparent;
     outline-offset: 3pt;
     transition: outline-color 150ms;
   }
   @media (hover: hover) {
-    .arrange:not(.arranging) .resume [data-section]:hover {
+    .arrange:not(.arranging) .resume [data-drag]:hover:not(:has([data-drag]:hover)) {
       outline-color: var(--color-thread);
     }
   }

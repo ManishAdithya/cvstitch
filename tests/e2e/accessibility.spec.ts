@@ -32,6 +32,16 @@ test("has no automatically detectable accessibility problems", async ({ page }) 
     await openTab(page, tab);
     expect(await problems(page)).toEqual([]);
   }
+  await openTab(page, "Match a job post");
+  await page.getByLabel("Paste the job post").fill("TypeScript, Angular, Svelte, Kubernetes, keyboard, axe, Canvas");
+  await expect(page.getByRole("heading", { name: /keywords are on this resume/ })).toBeVisible();
+  expect(await problems(page)).toEqual([]);
+  await page.goto("/import");
+  await page.getByLabel("Resume text").fill("Ravi Testname\n\nExperience\nSample Payments | Developer | 2021 - Present\n• Built things.\n\nSkills\nJava, SQL\n\nHobbies\nChess");
+  expect(await problems(page)).toEqual([]);
+  await page.getByRole("button", { name: "Sort it for me" }).click();
+  await expect(page.getByRole("heading", { name: "Check what we found" })).toBeVisible();
+  expect(await problems(page)).toEqual([]);
   await page.goto("/library");
   await expect(page.getByLabel("Full name")).toBeVisible();
   expect(await problems(page)).toEqual([]);

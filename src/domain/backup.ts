@@ -4,7 +4,7 @@ import type { AppState, Id, LibraryItem, ListKind, SectionKind, Version } from "
 export const BACKUP_APP = "cvstitch";
 export const BACKUP_SCHEMA = 1;
 export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
-const MAX_TEXT = 20_000;
+export const MAX_TEXT = 20_000;
 const MAX_RECORDS = 20_000;
 
 export interface BackupFile {
@@ -117,7 +117,8 @@ export function parseBackup(json: string): ImportResult {
     if (typeof entry.showSummary !== "boolean") return void errors.push(`${where}: "showSummary" should be true or false.`);
     const order = entry.sectionOrder;
     if (!Array.isArray(order) || order.length !== SECTION_KINDS.length || !SECTION_KINDS.every((kind) => order.includes(kind))) return void errors.push(`${where} has an invalid section order.`);
-    const { gap, titles: rawTitles } = entry;
+    const { gap, titles: rawTitles, job: rawJob } = entry;
+    const job = rawJob === undefined ? "" : text(entry, "job", where);
     if (gap !== undefined && (typeof gap !== "number" || !(gap >= GAP.min && gap <= GAP.max))) return void errors.push(`${where} has an invalid section spacing.`);
     if (rawTitles !== undefined && !isObject(rawTitles)) return void errors.push(`${where} has invalid headings.`);
     const titles: Version["titles"] = {};
@@ -156,6 +157,7 @@ export function parseBackup(json: string): ImportResult {
       sectionOrder: [...order] as SectionKind[],
       ...(rawTitles === undefined ? {} : { titles }),
       ...(gap === undefined ? {} : { gap }),
+      ...(job ? { job } : {}),
       lists,
       bullets,
       overrides,

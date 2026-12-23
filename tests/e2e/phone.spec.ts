@@ -23,7 +23,7 @@ test("switches between Library, Preview and Sections, with the fit message alway
 
 test("never scrolls sideways", async ({ page }) => {
   await openSample(page);
-  for (const path of ["/", "/resumes", "/library", "/library?kind=project", "/backup"]) {
+  for (const path of ["/", "/resumes", "/library", "/library?kind=project", "/backup", "/import"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

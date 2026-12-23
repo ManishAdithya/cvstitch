@@ -6,7 +6,7 @@ import { newBullet, newId } from "@/domain/factory";
 import { safeHref } from "@/domain/links";
 import { isBlank, itemTitle, liveBullets, usedIn } from "@/domain/queries";
 import type { Id, LibraryItem, Profile } from "@/domain/types";
-import { dispatch, useApp } from "@/state/store";
+import { dispatch, store, useApp } from "@/state/store";
 import { Button, Field, TextButton } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 import { announce } from "@/ui/focus";
@@ -94,7 +94,7 @@ export function ItemPanel({ item, onClose, onSelect, onAddAnother }: Props) {
     onClose?.();
   };
   const discardIfBlank = () => {
-    if (item.kind !== "profile" && isBlank(item) && !bulletsLost) dispatch({ type: "item/delete", id: item.id });
+    if (item.kind !== "profile" && isBlank(item) && !bulletsLost && !store.takeBack(item.id)) dispatch({ type: "item/delete", id: item.id });
   };
   const done = () => {
     discardIfBlank();

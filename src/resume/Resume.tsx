@@ -18,7 +18,7 @@ export const Resume = memo(function Resume({ doc, active }: { doc: ResumeDocumen
       <ContactLine items={doc.contact} />
       <ContactLine items={doc.links} />
       {doc.sections.map((section) => (
-        <section key={section.kind} data-section={section.kind}>
+        <section key={section.kind} data-section={section.kind} data-drag="section" data-drag-id={section.kind}>
           <h2 data-block="" data-keep="">
             {section.title}
           </h2>
@@ -77,7 +77,7 @@ function SectionBody({ section, active }: { section: ResumeSection; active?: Id 
   return (
     <div>
       {section.entries.map((entry) => (
-        <div className="entry" key={entry.id}>
+        <div className="entry" key={entry.id} data-drag="item" data-drag-id={entry.id}>
           <div className="entry-head" data-block="" data-keep={entry.bullets.length || entry.detail ? "" : undefined}>
             <h3>
               {entry.title}
@@ -94,7 +94,7 @@ function SectionBody({ section, active }: { section: ResumeSection; active?: Id 
           {entry.bullets.length > 0 && (
             <ul>
               {entry.bullets.map((bullet) => (
-                <li key={bullet.id} data-block="" data-bullet={bullet.id} data-active={bullet.id === active ? "" : undefined}>
+                <li key={bullet.id} data-block="" data-bullet={bullet.id} data-drag="bullet" data-drag-id={bullet.id} data-active={bullet.id === active ? "" : undefined}>
                   {bullet.text}
                 </li>
               ))}

@@ -94,6 +94,8 @@ export interface Version {
   titles?: Partial<Record<SectionKind, string>>;
   /** Space above each section heading, in points. */
   gap?: number;
+  /** The job post this resume is compared with. */
+  job?: string;
   /** Included items, in display order. */
   lists: Record<ListKind, Id[]>;
   /** Included bullets per experience or project, in display order. */

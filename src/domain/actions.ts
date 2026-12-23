@@ -6,8 +6,8 @@ import type { AppState, Id, LibraryItem, ListKind, SectionKind, Version } from "
 export type Direction = "up" | "down";
 
 /**
- * Every change to user data is one of these. Keeping them as plain values applied by a pure
- * function means undo/redo or drag and drop can be added without touching the data model.
+ * Every change to user data is one of these. They are plain values applied by a pure
+ * function, which is also what makes undo and redo simple.
  */
 export type Action =
   | { type: "item/add"; item: LibraryItem }
@@ -21,6 +21,8 @@ export type Action =
   | { type: "version/toggleSummary"; id: Id; on: boolean }
   | { type: "version/toggleItem"; id: Id; itemId: Id; on: boolean }
   | { type: "version/toggleBullet"; id: Id; bulletId: Id; on: boolean }
+  /** Adds one item or bullet. A bullet brings its job or project along, but not that job's other bullets. */
+  | { type: "version/include"; id: Id; itemId: Id }
   | { type: "version/removeReference"; id: Id; itemId: Id }
   | { type: "version/moveSection"; id: Id; section: SectionKind; direction: Direction }
   /** Drag and drop: puts a section in front of another one, or last. */
@@ -28,6 +30,9 @@ export type Action =
   /** An empty title goes back to the usual heading. */
   | { type: "version/renameSection"; id: Id; section: SectionKind; title: string }
   | { type: "version/setGap"; id: Id; gap: number }
+  | { type: "version/setJob"; id: Id; text: string }
+  | { type: "version/placeItem"; id: Id; itemId: Id; before?: Id }
+  | { type: "version/placeBullet"; id: Id; parentId: Id; bulletId: Id; before?: Id }
   | { type: "version/moveItem"; id: Id; itemId: Id; direction: Direction }
   | { type: "version/moveBullet"; id: Id; parentId: Id; bulletId: Id; direction: Direction }
   | { type: "version/override"; id: Id; bulletId: Id; text: string }
@@ -43,6 +48,16 @@ export function move<T>(list: T[], value: T, direction: Direction): T[] {
   next.splice(from, 1);
   next.splice(to, 0, value);
   return next;
+}
+
+/** Puts a value in front of another one, or last. */
+export function place<T>(list: T[], value: T, before?: T): T[] {
+  if (value === before || !list.includes(value)) return list;
+  const next = list.filter((other) => other !== value);
+  const at = before === undefined ? next.length : next.indexOf(before);
+  if (at < 0) return list;
+  next.splice(at, 0, value);
+  return next.every((other, i) => other === list[i]) ? list : next;
 }
 
 function without<V>(record: Record<Id, V>, ids: Iterable<Id>): Record<Id, V> {
@@ -154,6 +169,17 @@ function toggleBullet(state: AppState, versionId: Id, bulletId: Id, on: boolean)
   });
 }
 
+function include(state: AppState, versionId: Id, itemId: Id): AppState {
+  const item = state.items[itemId];
+  if (!item || item.deletedAt) return state;
+  if (item.kind !== "bullet") return toggleItem(state, versionId, itemId, true);
+  const parent = state.items[item.parentId];
+  if (!parent || parent.deletedAt || !isListKind(parent.kind)) return state;
+  const { kind } = parent;
+  const next = toggleBullet(state, versionId, itemId, true);
+  return editVersion(next, versionId, (version) => (version.lists[kind].includes(parent.id) ? version : setList(version, kind, [...version.lists[kind], parent.id])));
+}
+
 function removeReference(state: AppState, versionId: Id, itemId: Id): AppState {
   return prune(
     editVersion(state, versionId, (version) => {
@@ -247,6 +273,8 @@ export function applyAction(state: AppState, action: Action): AppState {
       return toggleItem(state, action.id, action.itemId, action.on);
     case "version/toggleBullet":
       return toggleBullet(state, action.id, action.bulletId, action.on);
+    case "version/include":
+      return include(state, action.id, action.itemId);
     case "version/removeReference":
       return removeReference(state, action.id, action.itemId);
     case "version/moveSection":
@@ -256,11 +284,8 @@ export function applyAction(state: AppState, action: Action): AppState {
       });
     case "version/placeSection":
       return editVersion(state, action.id, (version) => {
-        if (action.section === action.before) return version;
-        const sectionOrder = version.sectionOrder.filter((kind) => kind !== action.section);
-        const at = action.before ? sectionOrder.indexOf(action.before) : sectionOrder.length;
-        sectionOrder.splice(at, 0, action.section);
-        return sectionOrder.every((kind, i) => kind === version.sectionOrder[i]) ? version : { ...version, sectionOrder };
+        const sectionOrder = place(version.sectionOrder, action.section, action.before);
+        return sectionOrder === version.sectionOrder ? version : { ...version, sectionOrder };
       });
     case "version/renameSection":
       return editVersion(state, action.id, (version) => {
@@ -269,6 +294,19 @@ export function applyAction(state: AppState, action: Action): AppState {
       });
     case "version/setGap":
       return editVersion(state, action.id, (version) => ({ ...version, gap: Math.min(GAP.max, Math.max(GAP.min, action.gap)) }));
+    case "version/setJob":
+      return editVersion(state, action.id, (version) => ({ ...version, job: action.text }));
+    case "version/placeItem":
+      return editVersion(state, action.id, (version) => {
+        const kind = LIST_KINDS.find((k) => version.lists[k].includes(action.itemId));
+        return kind ? setList(version, kind, place(version.lists[kind], action.itemId, action.before)) : version;
+      });
+    case "version/placeBullet":
+      return editVersion(state, action.id, (version) => {
+        const list = version.bullets[action.parentId] ?? [];
+        const next = place(list, action.bulletId, action.before);
+        return next === list ? version : { ...version, bullets: { ...version.bullets, [action.parentId]: next } };
+      });
     case "version/moveItem":
       return editVersion(state, action.id, (version) => {
         const kind = LIST_KINDS.find((k) => version.lists[k].includes(action.itemId));

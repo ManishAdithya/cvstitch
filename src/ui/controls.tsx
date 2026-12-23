@@ -128,3 +128,15 @@ export function Field({ label, value, onChange, hint, error, multiline, large, a
     </div>
   );
 }
+
+/** The dots that show something can be dragged. On a touch screen it is the only place that starts a drag. */
+export const Grip = ({ className = "" }: { className?: string }) => (
+  <span aria-hidden="true" data-handle="" className={`grid h-11 flex-none cursor-(--cursor-move) touch-none place-items-center ${className}`}>
+    <svg width="10" height="16" fill="currentColor">
+      {[2, 8, 14].flatMap((y) => [2, 8].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
+    </svg>
+  </span>
+);
+
+/** Where a dragged thing would land. */
+export const DropLine = ({ at }: { at: number }) => <div aria-hidden="true" data-testid="drop-line" className="pointer-events-none absolute inset-x-0 z-[3] h-1 bg-thread transition-[top] duration-150" style={{ top: at - 2 }} />;

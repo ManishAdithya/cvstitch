@@ -5,29 +5,38 @@ import { newBullet, newId, newItem, newProfile } from "@/domain/factory";
 import { displayUrl } from "@/domain/links";
 import { dateRange, getProfile, itemDetail, itemTitle, liveBullets, liveItems } from "@/domain/queries";
 import { SECTION_TITLES } from "@/domain/resolveResume";
+import type { ResumeDocument } from "@/domain/resolveResume";
 import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
-import type { Id, ListKind, Version } from "@/domain/types";
+import type { AppState, Id, ListKind, Version } from "@/domain/types";
 import { ItemPanel } from "@/features/library/ItemPanel";
 import { dispatch, store, useApp } from "@/state/store";
-import { Button, MoveButtons, TextButton } from "@/ui/controls";
+import { Button, DropLine, Grip, MoveButtons, TextButton } from "@/ui/controls";
 import { focusLater } from "@/ui/focus";
 import { Reorder } from "@/ui/Reorder";
-import { BulletRow, DeletedRow } from "./BulletRow";
+import { useDragOrder } from "@/ui/useDragOrder";
+import type { Drag, DragType } from "@/ui/useDragOrder";
+import { JobMatch } from "./JobMatch";
+import { BulletRow, DeletedRow, HELD } from "./BulletRow";
 
-export type Tab = "profile" | ListKind;
-const TABS: Tab[] = ["experience", "project", "skill", "education", "certification", "profile"];
+export type Tab = "profile" | "job" | ListKind;
+const TABS: Tab[] = ["experience", "project", "skill", "education", "certification", "profile", "job"];
+const TAB_NAMES: Record<Tab, string> = { ...SECTION_TITLES, profile: "Profile", job: "Match a job post" };
 const ADD: Record<ListKind, string> = { experience: "Add a job", project: "Add a project", skill: "Add a skill", education: "Add education", certification: "Add a certification" };
 const NONE: Id[] = [];
 
 interface PaneProps {
   version: Version;
+  /** The data and page as last drawn, for comparing with a job post. */
+  state: AppState;
+  doc: ResumeDocument;
   tab: Tab;
   onTab: (tab: Tab) => void;
   selected?: Id;
   onSelect: (id: Id | undefined) => void;
+  onPlace: (type: DragType, id: string, before: string | undefined) => void;
 }
 
-export function LibraryPane({ version, tab, onTab, selected, onSelect }: PaneProps) {
+export function LibraryPane({ version, state, doc, tab, onTab, selected, onSelect, onPlace }: PaneProps) {
   const items = useApp((s) => s.items);
   const [editing, setEditing] = useState<Id>();
   const current = editing ? items[editing] : undefined;
@@ -54,14 +63,14 @@ export function LibraryPane({ version, tab, onTab, selected, onSelect }: PanePro
       <nav aria-label="Library sections" className="sticky top-0 z-[5] border-b border-line bg-panel p-3">
         <ul className="grid grid-cols-3 gap-1.5">
           {TABS.map((option) => (
-            <li key={option}>
+            <li key={option} className={option === "job" ? "col-span-3" : ""}>
               <button
                 type="button"
                 aria-current={tab === option ? "true" : undefined}
-                className={`min-h-11 w-full rounded-[4px] px-1 text-[14px] font-semibold transition-colors duration-150 desk:min-h-9 ${tab === option ? "bg-ink text-paper" : "hover:bg-[#dbe7e3]"}`}
+                className={`min-h-11 w-full rounded-[4px] px-1 text-[14px] font-semibold transition-colors duration-150 desk:min-h-9 ${tab === option ? "bg-ink text-paper" : "hover:bg-[#dbe7e3]"} ${option === "job" && tab !== option ? "border border-ink" : ""}`}
                 onClick={() => onTab(option)}
               >
-                {option === "profile" ? "Profile" : SECTION_TITLES[option]}
+                {TAB_NAMES[option]}
               </button>
             </li>
           ))}
@@ -76,10 +85,12 @@ export function LibraryPane({ version, tab, onTab, selected, onSelect }: PanePro
         ),
       )}
       <div key={tab} className="appear px-4 pb-10 pt-2">
-        {tab === "profile" ? (
+        {tab === "job" ? (
+          <JobMatch version={version} state={state} doc={doc} onEdit={setEditing} />
+        ) : tab === "profile" ? (
           <ProfileTab version={version} onEdit={() => setEditing(PROFILE_ID)} />
         ) : (
-          <ItemsTab version={version} kind={tab} selected={selected} onSelect={onSelect} onEdit={setEditing} />
+          <ItemsTab version={version} kind={tab} selected={selected} onSelect={onSelect} onEdit={setEditing} onPlace={onPlace} />
         )}
       </div>
     </>
@@ -149,6 +160,7 @@ function ProfileTab({ version, onEdit }: { version: Version; onEdit: () => void 
 }
 
 interface ItemsProps {
+  onPlace: PaneProps["onPlace"];
   version: Version;
   kind: ListKind;
   selected?: Id;
@@ -157,7 +169,8 @@ interface ItemsProps {
 }
 
 /** What this resume uses comes first, in resume order. Everything else in the library follows. */
-function ItemsTab({ version, kind, selected, onSelect, onEdit }: ItemsProps) {
+function ItemsTab({ version, kind, selected, onSelect, onEdit, onPlace }: ItemsProps) {
+  const { drag, handlers } = useDragOrder(onPlace);
   const items = useApp((s) => s.items);
   const live = useApp((s) => liveItems(s.items, kind));
   const chosen = version.lists[kind];
@@ -167,11 +180,14 @@ function ItemsTab({ version, kind, selected, onSelect, onEdit }: ItemsProps) {
   return (
     <>
       {!ids.length && <p className="px-1 pb-1 pt-4 text-sage">Nothing here yet. What you add is saved to your library, so other resumes can use it too.</p>}
+      <div className={`relative select-none ${drag ? "arranging" : ""}`} {...handlers}>
       <Reorder order={ids.join()}>
         {ids.map((id) => (
-          <Entry key={id} versionId={version.id} itemId={id} index={chosen.indexOf(id)} count={chosen.length} selected={openIn === id ? selected : undefined} onSelect={onSelect} onEdit={onEdit} />
+          <Entry key={id} versionId={version.id} itemId={id} index={chosen.indexOf(id)} count={chosen.length} drag={drag && (drag.id === id || drag.parent === id) ? drag : undefined} selected={openIn === id ? selected : undefined} onSelect={onSelect} onEdit={onEdit} />
         ))}
       </Reorder>
+      {drag && <DropLine at={drag.line} />}
+      </div>
       <Button tone="line" className="mt-4" onClick={() => addItem(version.id, kind, onEdit)}>
         {ADD[kind]}
       </Button>
@@ -180,6 +196,8 @@ function ItemsTab({ version, kind, selected, onSelect, onEdit }: ItemsProps) {
 }
 
 interface EntryProps {
+  /** Set while this item, or one of its bullets, is being dragged. */
+  drag?: Drag;
   versionId: Id;
   itemId: Id;
   /** Position on this resume, or -1 when it is not included. */
@@ -190,7 +208,7 @@ interface EntryProps {
   onEdit: (id: Id) => void;
 }
 
-const Entry = memo(function Entry({ versionId, itemId, index, count, selected, onSelect, onEdit }: EntryProps) {
+const Entry = memo(function Entry({ versionId, itemId, index, count, drag, selected, onSelect, onEdit }: EntryProps) {
   const item = useApp((s) => s.items[itemId]);
   const chosen = useApp((s) => s.versions[versionId]?.bullets[itemId]) ?? NONE;
   const live = useApp((s) => liveBullets(s.items, itemId));
@@ -202,14 +220,21 @@ const Entry = memo(function Entry({ versionId, itemId, index, count, selected, o
       </li>
     );
   const on = index >= 0;
+  const held = drag?.id === itemId;
   const title = itemTitle(item);
   const hasBullets = item.kind === "experience" || item.kind === "project";
   const detail = item.kind === "experience" ? [item.role, dateRange(item)].filter(Boolean).join(", ") : itemDetail(item);
   const bulletIds = [...chosen, ...live.filter((bullet) => !chosen.includes(bullet.id)).map((bullet) => bullet.id)];
 
   return (
-    <li data-flip={itemId} className={`border-b border-line ${hasBullets ? "py-3" : "py-1"}`}>
-      <div className="flex items-start gap-3">
+    <li
+      data-flip={itemId}
+      {...(on ? { "data-drag": "item", "data-drag-id": itemId } : {})}
+      className={`border-b border-line ${hasBullets ? "py-3" : "py-1"} ${held ? HELD : ""}`}
+      style={held ? { transform: `translateY(${drag?.by}px)` } : undefined}
+    >
+      <div className="relative flex items-start gap-3">
+        {on && count > 1 && <Grip className="absolute -left-4 top-0 w-4 text-sage desk:h-8" />}
         <span className="grid h-11 place-items-center desk:h-8">
           <input
             id={`item-${itemId}`}
@@ -235,7 +260,7 @@ const Entry = memo(function Entry({ versionId, itemId, index, count, selected, o
         <>
           <Reorder order={bulletIds.join()} className="mt-1">
             {bulletIds.map((id) => (
-              <BulletRow key={id} versionId={versionId} parentId={itemId} bulletId={id} index={chosen.indexOf(id)} count={chosen.length} open={selected === id} isNew={added === id} onSelect={onSelect} />
+              <BulletRow key={id} versionId={versionId} parentId={itemId} bulletId={id} index={chosen.indexOf(id)} count={chosen.length} by={drag?.id === id ? drag.by : undefined} open={selected === id} isNew={added === id} onSelect={onSelect} />
             ))}
           </Reorder>
           <TextButton

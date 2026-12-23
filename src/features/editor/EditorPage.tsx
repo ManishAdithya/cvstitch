@@ -6,6 +6,8 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { createPortal } from "react-dom";
 import { isBlank, itemTitle, liveItems } from "@/domain/queries";
 import { resolveResume, sectionTitle } from "@/domain/resolveResume";
+import { DOCX_TYPE, toDocx } from "@/domain/toDocx";
+import { toLatex } from "@/domain/toLatex";
 import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
 import type { AppState, Id, SectionKind, Version } from "@/domain/types";
 import { Preview } from "@/features/preview/Preview";
@@ -16,8 +18,11 @@ import { Resume } from "@/resume/Resume";
 import { dispatch, store, useApp } from "@/state/store";
 import { Button, ButtonLink } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
+import { downloadFile, fileName } from "@/ui/download";
 import { announce, focusLater } from "@/ui/focus";
 import { Logo, Page, SaveNote } from "@/ui/Shell";
+import type { DragType } from "@/ui/useDragOrder";
+import { UndoButtons } from "@/ui/Undo";
 import { LibraryPane } from "./LibraryPane";
 import type { Tab } from "./LibraryPane";
 import { SectionsPane } from "./SectionsPane";
@@ -75,7 +80,8 @@ function Editor({ versionId }: { versionId: Id }) {
   useEffect(() => {
     document.title = `${name} · CVStitch`;
   }, [name]);
-  usePdfName([doc?.name, name].filter(Boolean).join(" - ") || "Resume");
+  const file = fileName([doc?.name, name].filter(Boolean).join(" - "));
+  usePdfName(file);
 
   const select = useCallback(
     (next: Id | undefined) => {
@@ -86,8 +92,10 @@ function Editor({ versionId }: { versionId: Id }) {
         const old = store.state.items[previous];
         // An added bullet that was never written is not worth keeping.
         if (old?.kind === "bullet" && isBlank(old) && !store.state.versions[versionId]?.overrides[previous]) {
-          dispatch({ type: "version/removeReference", id: versionId, itemId: previous });
-          dispatch({ type: "item/delete", id: previous });
+          if (!store.takeBack(previous)) {
+            dispatch({ type: "version/removeReference", id: versionId, itemId: previous });
+            dispatch({ type: "item/delete", id: previous });
+          }
         } else if (!next) focusLater(`edit-${previous}`);
       }
       const latest = store.state.versions[versionId];
@@ -112,9 +120,21 @@ function Editor({ versionId }: { versionId: Id }) {
     // Lets a closing dialog leave the page first: the print window blocks everything.
     setTimeout(() => window.print(), 50);
   };
-  const placeSection = (section: SectionKind, before: SectionKind | undefined) => {
-    dispatch({ type: "version/placeSection", id: versionId, section, before });
-    announce(`${sectionTitle(version, section)} moved`);
+  const download = (format: "docx" | "tex") => {
+    const now = store.state.versions[versionId];
+    if (!now) return;
+    const latest = resolveResume(store.state, now);
+    if (format === "docx") downloadFile(`${file}.docx`, toDocx(latest), DOCX_TYPE);
+    else downloadFile(`${file}.tex`, toLatex(latest), "application/x-tex");
+    announce(format === "docx" ? "Word file downloaded" : "LaTeX file downloaded");
+  };
+  /** Drag and drop, wherever it happened. */
+  const place = (type: DragType, itemId: string, before: string | undefined) => {
+    const item = state.items[itemId];
+    if (type === "section") dispatch({ type: "version/placeSection", id: versionId, section: itemId as SectionKind, before: before as SectionKind | undefined });
+    else if (item?.kind === "bullet") dispatch({ type: "version/placeBullet", id: versionId, parentId: item.parentId, bulletId: itemId, before });
+    else dispatch({ type: "version/placeItem", id: versionId, itemId, before });
+    announce(`${type === "section" ? sectionTitle(version, itemId as SectionKind) : item ? itemTitle(item).slice(0, 60) : "Item"} moved`);
   };
   const openSection = (kind: SectionKind) => {
     openTab(kind === "summary" ? "profile" : kind);
@@ -137,7 +157,8 @@ function Editor({ versionId }: { versionId: Id }) {
             My resumes
           </Link>
         </nav>
-        <span className="max-desk:hidden">
+        <span className="flex items-center gap-4 max-desk:hidden">
+          <UndoButtons />
           <SaveNote />
         </span>
         <Button className="whitespace-nowrap max-sm:px-3.5" onClick={() => (over ? setConfirming(true) : print())}>
@@ -147,17 +168,17 @@ function Editor({ versionId }: { versionId: Id }) {
 
       <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 outline-none desk:grid desk:grid-cols-[400px_minmax(0,1fr)_260px]">
         <section aria-label="Library" data-thread-scroll="" className={`on-light scroll relative h-full overflow-y-auto desk:enter-left ${pane("library")}`}>
-          <LibraryPane version={version} tab={tab} onTab={openTab} selected={selected} onSelect={select} />
+          <LibraryPane version={version} state={state} doc={doc} tab={tab} onTab={openTab} selected={selected} onSelect={select} onPlace={place} />
         </section>
         {/* Hidden on a phone, the page keeps its layout, so overflow is still measured while editing. */}
         <aside aria-label="Resume preview" className={`relative h-full min-h-0 ${view === "preview" ? "max-desk:appear" : "max-desk:invisible max-desk:absolute max-desk:inset-0 max-desk:-z-10"}`}>
           <Morph doc={doc} className="h-full desk:enter-page">
-            <Preview doc={doc} active={selected} onOverflow={setOverflow} onPlaceSection={placeSection} />
+            <Preview doc={doc} active={selected} onOverflow={setOverflow} onPlace={place} />
           </Morph>
           {empty && <p className="absolute inset-x-0 top-1/4 mx-auto max-w-[24ch] text-center text-[17px] text-ink">Add your name in the library, then choose what to include.</p>}
         </aside>
         <section aria-label="Sections" className={`on-dark scroll h-full overflow-y-auto p-5 desk:enter-right ${pane("sections")}`}>
-          <SectionsPane version={version} overflow={overflow} onOpen={openSection} onPlace={placeSection} />
+          <SectionsPane version={version} overflow={overflow} onOpen={openSection} onPlace={place} onDownload={download} />
         </section>
       </main>
 
@@ -166,7 +187,10 @@ function Editor({ versionId }: { versionId: Id }) {
           <p role="status" className="text-[16px] font-bold">
             {over ? linesText(over) : "Fits on one page"}
           </p>
-          <SaveNote />
+          <span className="flex items-center gap-2">
+            <SaveNote />
+            <UndoButtons />
+          </span>
         </div>
         <div className="relative grid grid-cols-3" role="group" aria-label="View">
           <span aria-hidden="true" className="absolute left-0 top-0 h-[3px] w-1/3 bg-thread transition-transform duration-300 ease-settle" style={{ transform: `translateX(${Object.keys(VIEWS).indexOf(view) * 100}%)` }} />

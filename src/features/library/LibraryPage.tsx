@@ -146,7 +146,7 @@ function ItemList({ tab, items, query, onQuery, selected, onSelect, onAdd }: Lis
         <Button onClick={onAdd}>{ADD_LABEL[tab]}</Button>
         <label className="w-full max-w-[280px] text-[14px] font-semibold">
           Search {title}
-          <input type="search" value={query} onChange={(event) => onQuery(event.target.value)} className="mt-1 block w-full rounded-[4px] border border-field bg-paper px-3 py-2 text-[16px] font-normal" />
+          <input type="search" data-own-undo="" value={query} onChange={(event) => onQuery(event.target.value)} className="mt-1 block w-full rounded-[4px] border border-field bg-paper px-3 py-2 text-[16px] font-normal" />
         </label>
       </div>
       {!shown.length && <p className="border-t border-line py-6 text-sage">Nothing matches “{query}”.</p>}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useSaveStatus } from "@/state/store";
+import { UndoButtons } from "./Undo";
 import { Crosshair } from "./motion";
 import { DrawnTick, Warning } from "./icons";
 
@@ -21,7 +22,7 @@ export function Logo({ href }: { href: string }) {
   );
 }
 
-const STATUS = { loading: "Opening", saved: "Saved in this browser", saving: "Saving", failed: "Not saved", unavailable: "Not saved" };
+const STATUS: Record<Exclude<ReturnType<typeof useSaveStatus>, "saved">, string> = { loading: "Opening", saving: "Saving", failed: "Not saved", unavailable: "Not saved" };
 
 export function SaveNote() {
   const status = useSaveStatus();
@@ -29,7 +30,13 @@ export function SaveNote() {
   return (
     <span className={`flex items-center gap-1.5 whitespace-nowrap text-[14px] ${failed ? "font-semibold" : "opacity-85"}`}>
       {failed ? <Warning size={16} /> : status === "saved" && <DrawnTick />}
-      {STATUS[status]}
+      {status === "saved" ? (
+        <span>
+          Saved<span className="max-sm:sr-only"> in this browser</span>
+        </span>
+      ) : (
+        STATUS[status]
+      )}
     </span>
   );
 }
@@ -60,7 +67,8 @@ export function Page({ children, bare = false }: { children: ReactNode; bare?: b
           })}
         </nav>
         {!bare && (
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center gap-3">
+            <UndoButtons />
             <SaveNote />
           </span>
         )}

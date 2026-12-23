@@ -10,11 +10,12 @@ import { DeleteVersionDialog, VersionDialog } from "@/features/resumes/ResumeDia
 import { linesText } from "@/resume/measureOverflow";
 import type { Overflow } from "@/resume/measureOverflow";
 import { dispatch } from "@/state/store";
-import { MoveButtons, TextButton } from "@/ui/controls";
+import { DropLine, Grip, MoveButtons, TextButton } from "@/ui/controls";
 import { focusLater } from "@/ui/focus";
 import { Pencil } from "@/ui/icons";
 import { Reorder } from "@/ui/Reorder";
 import { useDragOrder } from "@/ui/useDragOrder";
+import type { DragType } from "@/ui/useDragOrder";
 
 export function FitMessage({ overflow }: { overflow?: Overflow }) {
   if (!overflow) return <p className="text-mist">Measuring</p>;
@@ -39,11 +40,12 @@ interface PaneProps {
   version: Version;
   overflow?: Overflow;
   onOpen: (kind: SectionKind) => void;
-  onPlace: (kind: SectionKind, before: SectionKind | undefined) => void;
+  onPlace: (type: DragType, id: string, before: string | undefined) => void;
+  onDownload: (format: "docx" | "tex") => void;
 }
 
 /** The narrow right panel: does it fit, and in what order do the sections come? */
-export function SectionsPane({ version, overflow, onOpen, onPlace }: PaneProps) {
+export function SectionsPane({ version, overflow, onOpen, onPlace, onDownload }: PaneProps) {
   const router = useRouter();
   const { drag, handlers } = useDragOrder(onPlace);
   const [renaming, setRenaming] = useState<SectionKind>();
@@ -56,27 +58,25 @@ export function SectionsPane({ version, overflow, onOpen, onPlace }: PaneProps) 
       </div>
       <h2 className="heading text-[17px] desk:mt-8">Sections</h2>
       <p className="mb-2 mt-1 text-[14px] text-mist">
-        Drag to reorder<span className="max-desk:hidden">, here or on the page</span>.
+        Drag to reorder<span className="max-desk:hidden">. On the page you can also drag jobs, projects and bullets</span>.
       </p>
       <div className={`relative select-none ${drag ? "arranging" : ""}`} {...handlers}>
         <Reorder order={version.sectionOrder.join()}>
           {version.sectionOrder.map((kind, index) => {
             const title = sectionTitle(version, kind);
-            const held = drag?.kind === kind;
+            const held = drag?.id === kind;
             return (
               <li
                 key={kind}
                 data-flip={kind}
                 data-section={kind}
+                data-drag="section"
+                data-drag-id={kind}
                 className={`border-b border-edge py-1.5 ${held ? "relative z-[2] rounded-[4px] bg-mat shadow-[0_8px_0_rgb(0_0_0/0.3)]" : "transition-transform duration-200"}`}
                 style={held ? { transform: `translateY(${drag.by}px)` } : undefined}
               >
                 <div className="flex cursor-(--cursor-move) items-center">
-                  <span aria-hidden="true" data-handle="" className="-ml-2 grid h-11 w-7 flex-none touch-none place-items-center text-mist">
-                    <svg width="10" height="16" fill="currentColor">
-                      {[2, 8, 14].flatMap((y) => [2, 8].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}
-                    </svg>
-                  </span>
+                  <Grip className="-ml-2 w-7 text-mist" />
                   <button type="button" onClick={() => onOpen(kind)} className="group min-h-11 min-w-0 flex-1 rounded-[4px] text-left">
                     <span className="block text-[15px] font-semibold leading-tight underline-offset-4 [overflow-wrap:anywhere] group-hover:underline">{title}</span>
                     <span className="block text-[14px] text-mist">{used(kind)}</span>
@@ -108,9 +108,15 @@ export function SectionsPane({ version, overflow, onOpen, onPlace }: PaneProps) 
             );
           })}
         </Reorder>
-        {drag && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[3] h-1 bg-thread transition-[top] duration-150" style={{ top: drag.line - 2 }} />}
+        {drag && <DropLine at={drag.line} />}
       </div>
       <GapField version={version} />
+      <h2 className="heading mt-6 text-[17px]">Other formats</h2>
+      <p className="mt-1 text-[14px] text-mist">To edit it somewhere else. Lines may break differently there.</p>
+      <div className="flex flex-wrap gap-x-5">
+        <TextButton onClick={() => onDownload("docx")}>Word (.docx)</TextButton>
+        <TextButton onClick={() => onDownload("tex")}>LaTeX (.tex)</TextButton>
+      </div>
       <div className="mt-6 flex flex-wrap gap-x-5">
         <TextButton onClick={() => setDialog("rename")}>Rename</TextButton>
         <TextButton
@@ -130,9 +136,11 @@ export function SectionsPane({ version, overflow, onOpen, onPlace }: PaneProps) 
   );
 }
 
-/** Keeps its own copy while typing, so an emptied field stays empty instead of refilling itself. */
+/** Keeps its own copy while typing, so an emptied field stays empty instead of refilling itself. An undo elsewhere wins over it. */
 function HeadingField({ version, kind, onClose }: { version: Version; kind: SectionKind; onClose: () => void }) {
-  const [text, setText] = useState(sectionTitle(version, kind));
+  const saved = sectionTitle(version, kind);
+  const [typed, setText] = useState(saved);
+  const text = (typed.trim() || SECTION_TITLES[kind]) === saved ? typed : saved;
   const change = (title: string) => {
     setText(title);
     dispatch({ type: "version/renameSection", id: version.id, section: kind, title: title === SECTION_TITLES[kind] ? "" : title });

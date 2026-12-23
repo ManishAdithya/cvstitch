@@ -6,6 +6,14 @@ Keep one library of your experience and build a tailored, one-page resume from i
 
 **The problem.** Each application needs a slightly different resume. Copying files means every correction has to be repeated in every copy. In CVStitch, resumes point to shared library items, so one fix reaches all of them, and any resume can still use its own wording.
 
+**What it does**
+- Builds each resume from one library, with a live A4 preview that says whether it fits on one page
+- Imports an existing resume from pasted text, with a check before anything is saved
+- Compares a resume with a job post and points to library items that cover missing keywords
+- Reorders sections, jobs, projects and bullets by dragging, in the lists or on the page
+- Undoes and redoes every change
+- Exports PDF, Word and LaTeX
+
 There is no backend, account or AI service. Data stays in the browser's IndexedDB. The sample person and work history are made up. Company names on the sample resumes are only examples.
 
 ## Run it
@@ -22,7 +30,7 @@ npm run dev
 ```
 npm run typecheck
 npm run lint
-npm test               # data model, overrides, import validation
+npm test               # data model, undo, keywords, imports, exports
 npx playwright install chromium
 npm run build          # browser tests use the production build
 npm run test:e2e       # desktop, phone and accessibility
@@ -32,11 +40,11 @@ npm run test:perf      # typing speed, about one minute
 ## Architecture
 
 ```
-src/domain/     Types, changes, resolved resume, import validation. No React or browser storage.
+src/domain/     Types, changes, undo history, resolved resume, keywords, import, exports. No React or browser storage.
 src/storage/    IndexedDB reads and writes
 src/state/      In-memory store and autosave
 src/resume/     A4 template, its print styles, overflow measurement
-src/features/   Landing, resumes, editor (with the thread), preview, library, backup
+src/features/   Landing, resumes, import, editor (with the thread), preview, library, backup
 src/ui/         Shared controls, animated lists and motion helpers
 tests/          unit, e2e, performance
 ```
@@ -60,6 +68,9 @@ tests/          unit, e2e, performance
 | CSS animations and the browser's own animation API | Framer Motion | Everything here fits in a few small files, without another library |
 | Tabs below 1200px | Squeezing three columns | The page stays readable. The hidden page keeps its layout, so the fit message is still right |
 | Small custom store and IndexedDB code | Zustand and Dexie | Few dependencies, at the cost of maintaining and testing that code |
+| Word files written by hand: a few XML files in an uncompressed zip | A docx library | About 150 lines for one layout, and nothing extra to download |
+| Undo keeps earlier states | An inverse for every action | States share unchanged records, so 100 steps are cheap, and a new action gets undo for free |
+| Keywords come from a word list, the person's own skills and capital-letter names | An AI service | Private, free and explainable. It misses skills it does not know |
 | Hand-written import validation | A schema library | One file format, clear messages, and unknown fields are dropped |
 | `@axe-core/playwright` (tests only) | Manual checks alone | Catches missing labels and poor contrast on every run |
 
@@ -71,13 +82,17 @@ tests/          unit, e2e, performance
 
 **Landing page.** Its demos run the app's own reducer, template and overflow check on sample data held in memory. Nothing typed there is saved.
 
-**Dragging sections.** `useDragOrder` serves both the section list and the page. It uses pointer events and only shows where the section would land, so nothing is reordered or measured until the drop. The up and down buttons do the same from the keyboard. On a touch screen, dragging works from the handles in the list.
+**Undo.** `history.ts` is pure. Quick typing in one field is one step, and so are changes made by one click. When another tab saves, the history is cleared, because going back would also remove that tab's work. Deleting something shows a message with Undo.
+
+**Matching a job post.** `matchJob` reads the output of `resolveResume`, so it compares what is really on the page. Words that are also ordinary English, such as Go, React and Excel, only count with the right capitals or in a list. It shows a count of words, not a score, and says so.
+
+**Importing a resume.** `parseResume` finds headings, then uses dates, bullet marks and common role and school words to sort the lines. It guesses, so every field can be corrected first, and lines it cannot place are listed instead of dropped.
+
+**Dragging.** `useDragOrder` serves the library, the section list and the page. It moves the innermost thing under the pointer that has somewhere to go. It uses pointer events and only shows where that would land, so nothing is reordered or measured until the drop. The up and down buttons do the same from the keyboard. On a touch screen, dragging works from the handles in the list.
 
 **Backup reminder.** It appears after 20 saves or three days without a backup, and only when a page opens or a PDF has been exported, so the page never jumps while someone is typing. The rules are one pure function, `chooseNotice`.
 
 **Headings and spacing.** Both are optional fields on a resume, so data and backups saved before they existed still load.
-
-**Later features.** All changes pass through one pure function, which suits undo. `.tex` export and keyword matching can read the output of `resolveResume`.
 
 ## Measured performance
 
@@ -85,12 +100,12 @@ tests/          unit, e2e, performance
 
 | Typing in | Speed | Key press: median | 95% within | Slowest | Preview updated: median | 95% within |
 |---|---|---|---|---|---|---|
-| Library bullet | Normal | 2 ms | 4 ms | 5 ms | not shown there | |
-| Resume with 5 projects, 30 bullets | Normal | 13 ms | 19 ms | 28 ms | 14 ms | 78 ms |
-| Resume with all 50 projects, 300 bullets | Normal | 15 ms | 21 ms | 22 ms | 16 ms | 81 ms |
-| Library bullet | 4x slower | 11 ms | 17 ms | 20 ms | not shown there | |
-| Resume with 5 projects, 30 bullets | 4x slower | 22 ms | 28 ms | 46 ms | 24 ms | 90 ms |
-| Resume with all 50 projects, 300 bullets | 4x slower | 35 ms | 55 ms | 76 ms | 38 ms | 118 ms |
+| Library bullet | Normal | 3 ms | 4 ms | 8 ms | not shown there | |
+| Resume with 5 projects, 30 bullets | Normal | 8 ms | 20 ms | 23 ms | 9 ms | 75 ms |
+| Resume with all 50 projects, 300 bullets | Normal | 14 ms | 23 ms | 26 ms | 16 ms | 84 ms |
+| Library bullet | 4x slower | 20 ms | 36 ms | 45 ms | not shown there | |
+| Resume with 5 projects, 30 bullets | 4x slower | 26 ms | 48 ms | 78 ms | 29 ms | 110 ms |
+| Resume with all 50 projects, 300 bullets | 4x slower | 53 ms | 73 ms | 117 ms | 75 ms | 181 ms |
 
 "4x slower" uses Chromium's processor throttling to imitate a weaker device. It is not a test on a real phone.
 
@@ -105,5 +120,7 @@ tests/          unit, e2e, performance
 - Data does not sync between devices. Clearing site data deletes it, so download backups.
 - If two tabs edit the same item at the same moment, the last save wins.
 - One resume template, and A4 only.
+- Word and LaTeX files use other fonts and break lines differently, so check the length there. The Word file was checked in Word. The LaTeX file has not been compiled as part of the tests.
+- Import reads pasted text, not files, and works best with English headings. Unusual layouts need more correcting.
+- Undo lasts until the page is reloaded.
 - A resume card's fabric follows its position in the list, so deleting a resume can change the colour of later ones.
-- Not in version 1: dragging items inside a section, undo, `.tex` export and keyword matching.
