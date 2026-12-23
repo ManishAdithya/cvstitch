@@ -71,7 +71,7 @@ export function SectionsPane({ version, overflow, onOpen, onPlace }: PaneProps) 
                 className={`border-b border-edge py-1.5 ${held ? "relative z-[2] rounded-[4px] bg-mat shadow-[0_8px_0_rgb(0_0_0/0.3)]" : "transition-transform duration-200"}`}
                 style={held ? { transform: `translateY(${drag.by}px)` } : undefined}
               >
-                <div className="flex cursor-grab items-center">
+                <div className="flex cursor-(--cursor-move) items-center">
                   <span aria-hidden="true" data-handle="" className="-ml-2 grid h-11 w-7 flex-none touch-none place-items-center text-mist">
                     <svg width="10" height="16" fill="currentColor">
                       {[2, 8, 14].flatMap((y) => [2, 8].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" />))}

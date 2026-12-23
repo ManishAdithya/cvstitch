@@ -152,12 +152,23 @@
     animation: sew 320ms ease-out both;
     animation-delay: calc(var(--i, 0) * 55ms);
   }
+  .guide {
+    z-index: 5;
+    opacity: var(--shown, 0);
+    mix-blend-mode: difference;
+    transition: opacity 300ms;
+  }
+  /* A dark arrow with a white edge: the usual hand is white and gets lost on the page. */
+  :root {
+    --cursor-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%2312302d' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grab;
+    --cursor-moving: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9h-5v10h5l-8 9-8-9h5V11H8z' fill='%23d63a18' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, grabbing;
+  }
   /* Sections on the page can be picked up. Outlines take no space, so nothing moves. */
   .arrange {
     user-select: none;
   }
   .arrange .resume [data-section] {
-    cursor: grab;
+    cursor: var(--cursor-move);
     outline: 1.5pt dashed transparent;
     outline-offset: 3pt;
     transition: outline-color 150ms;
@@ -169,7 +180,7 @@
   }
   .arranging,
   .arranging * {
-    cursor: grabbing !important;
+    cursor: var(--cursor-moving) !important;
   }
   /* Headline lines slide up from behind an edge. The padding leaves room for descenders. */
   .line-mask {

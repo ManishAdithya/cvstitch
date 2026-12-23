@@ -91,7 +91,11 @@ export function Tilt({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-/** Fine guide lines that follow a mouse across the mat, with its position in millimetres. */
+/**
+ * Fine guide lines that follow a mouse, with its position in millimetres.
+ * They invert what is under them, so they show on the dark mat and on white alike. The layer itself
+ * has no opacity or z-index: either would stop the blending from reaching the page below.
+ */
 export function Crosshair() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -103,7 +107,7 @@ export function Crosshair() {
       const box = mat.getBoundingClientRect();
       const x = event.clientX - box.left;
       const y = event.clientY - box.top;
-      layer.style.opacity = "1";
+      layer.style.setProperty("--shown", "1");
       if (across) across.style.transform = `translateY(${y}px)`;
       if (down) down.style.transform = `translateX(${x}px)`;
       if (label) {
@@ -111,7 +115,7 @@ export function Crosshair() {
         label.textContent = `${Math.round((x * 25.4) / 96)} × ${Math.round((y * 25.4) / 96)} mm`;
       }
     };
-    const leave = () => (layer.style.opacity = "0");
+    const leave = () => layer.style.setProperty("--shown", "0");
     mat.addEventListener("pointermove", move);
     mat.addEventListener("pointerleave", leave);
     return () => {
@@ -120,10 +124,10 @@ export function Crosshair() {
     };
   }, []);
   return (
-    <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden opacity-0 transition-opacity duration-300">
-      <div className="absolute inset-x-0 top-0 h-px bg-white/30" />
-      <div className="absolute inset-y-0 left-0 w-px bg-white/30" />
-      <div className="absolute left-0 top-0 whitespace-nowrap text-[12px] font-semibold tabular-nums text-mist" />
+    <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-clip">
+      <div className="guide absolute inset-x-0 top-0 h-px bg-white/35" />
+      <div className="guide absolute inset-y-0 left-0 w-px bg-white/35" />
+      <div className="guide absolute left-0 top-0 whitespace-nowrap text-[12px] font-semibold tabular-nums text-white" />
     </div>
   );
 }

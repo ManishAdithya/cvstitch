@@ -95,3 +95,27 @@ test("stays still when reduced motion is requested", async ({ page }) => {
   const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().duration) > 10).map((a) => (a as CSSAnimation).animationName ?? "scripted"));
   expect(moving).toEqual([]);
 });
+
+test("the guide lines that follow the mouse show on white as well as on the mat", async ({ page }) => {
+  await page.goto("/");
+  /** The strongest difference in brightness along a short strip across the vertical line. */
+  const contrastAt = async (x: number, y: number) => {
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(500);
+    const png = (await page.screenshot({ clip: { x: x - 8, y: y - 30, width: 16, height: 1 } })).toString("base64");
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const context = new OffscreenCanvas(16, 1).getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data: pixels } = context.getImageData(0, 0, 16, 1);
+      const light = Array.from({ length: 16 }, (_, i) => (pixels[i * 4]! + pixels[i * 4 + 1]! + pixels[i * 4 + 2]!) / 3);
+      return Math.max(...light) - Math.min(...light);
+    }, png);
+  };
+  const steps = page.getByRole("region", { name: "How it works" });
+  await steps.scrollIntoViewIfNeeded();
+  await steps.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top + scrollY - 100));
+  await page.waitForTimeout(1200);
+  // Beside the heading, where the section is plain white.
+  expect(await contrastAt(1100, 220)).toBeGreaterThan(50);
+});
