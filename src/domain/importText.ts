@@ -21,7 +21,9 @@ export interface ResumeDraft {
   unsorted: string[];
 }
 
-const HEADINGS: [SectionKind | "other", RegExp][] = [
+type Heading = SectionKind | "contact" | "other";
+const HEADINGS: [Heading, RegExp][] = [
+  ["contact", /^(?:contact(?: me| info(?:rmation)?| details)?|get in touch|(?:social |web )?links)$/],
   ["summary", /^(?:(?:professional|career|executive|personal)?\s*(?:summary|profile|objective|statement)|about(?: me)?|summary of qualifications)$/],
   ["experience", /^(?:(?:professional|work|relevant|industry|employment)?\s*(?:experience|history|employment)|internships?|work experience and internships?|experience and internships?|career history)$/],
   ["project", /^(?:(?:personal|academic|key|selected|notable|side|technical)?\s*projects?(?: work| experience)?)$/],
@@ -31,7 +33,7 @@ const HEADINGS: [SectionKind | "other", RegExp][] = [
   ["other", /^(?:(?:honou?rs|awards|achievements|accomplishments)(?: and (?:honou?rs|awards|achievements|activities))?|publications?|languages?(?: known)?|interests|hobbies(?: and interests)?|interests and hobbies|volunteer(?:ing)?(?: work| experience)?|extra-?curricular(?: activities)?|activities|positions? of responsibility|leadership(?: experience)?|references?|declaration|personal (?:details|information)|patents)$/],
 ];
 
-function headingOf(line: string): SectionKind | "other" | undefined {
+export function headingOf(line: string): Heading | undefined {
   if (line.length > 48) return undefined;
   const text = line
     // Some templates space the letters out: E D U C A T I O N.
@@ -50,7 +52,7 @@ const NOW = "(?:present|current|now|today|ongoing|till date|to date|date)";
 const RANGE = new RegExp(`[([]?\\s*(?<![\\p{L}\\p{N}])(${DATE})\\s*(?:-|–|—|−|to|until|till)\\s*(${DATE}|(?:20)?\\d{2}(?!\\d)|${NOW})(?![\\p{L}\\p{N}])\\s*[)\\]]?`, "iu");
 const SINGLE = new RegExp(`[([]?\\s*(?<![\\p{L}\\p{N}/.])(${DATE})(?![\\p{L}\\p{N}])\\s*[)\\]]?`, "iu");
 
-const BULLET = /^\s*(?:[•●○◦▪▫■□‣⁃∙·*➢➤►▶✓✔❖\uf0b7\uf0a7]\s*|[-–—]\s+|o\s+(?=\p{Lu})|\d{1,2}[.)]\s+(?=\p{Lu}))/u;
+export const BULLET = /^\s*(?:[•●○◦▪▫■□‣⁃∙·*➢➤►▶✓✔❖\uf0b7\uf0a7\uf0d8\uf0fc]\s*|[-–—]\s+|o\s+(?=\p{Lu})|\d{1,2}[.)]\s+(?=\p{Lu}))/u;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 const PHONE = /(?:\+|\(|\b\d)[\d\s().-]{7,18}\d\b/;
 const URL_TEXT = /(?:https?:\/\/|www\.)[^\s|,;)]+|(?<![@\w.])(?:[a-z\d-]+\.)+(?:com|org|net|io|dev|in|co|ai|app|me|uk|edu|tech|site|xyz)(?:\/[^\s|,;)]*)?(?![\w@])/gi;
@@ -88,7 +90,12 @@ function joinWrapped(raw: string[]): Line[] {
   const lines: Line[] = [];
   let pending = false;
   let lastLength = 0;
+  let gap = false;
   for (const text of raw) {
+    if (!text) {
+      gap = true;
+      continue;
+    }
     const marked = BULLET.test(text);
     const clean = (marked ? text.replace(BULLET, "") : text).trim();
     // Some PDFs put the bullet mark on a line of its own.
@@ -98,10 +105,11 @@ function joinWrapped(raw: string[]): Line[] {
     }
     if (!clean) continue;
     const last = lines.at(-1);
-    const continues = !marked && !pending && last?.bullet && !RANGE.test(clean) && (/^[\p{Ll}\d(&]/u.test(clean) || (lastLength > 60 && !/[.!?]$/.test(last.text)));
+    const continues = !marked && !pending && last?.bullet && !RANGE.test(clean) && (/^[\p{Ll}\d(&]/u.test(clean) || (!gap && lastLength > 60 && !/[.!?]$/.test(last.text)));
     if (continues && last) last.text += /[\p{L}]-$/u.test(last.text) ? clean : ` ${clean}`;
     else lines.push({ text: clean, bullet: marked || pending });
     pending = false;
+    gap = false;
     lastLength = clean.length;
   }
   return lines;
@@ -123,7 +131,7 @@ function blocks(lines: Line[]): Block[] {
       continue;
     }
     // A full sentence under a heading is a description, even without a bullet mark.
-    if (block?.head.length && text.length > 70 && !RANGE.test(text)) {
+    if (block?.head.length && text.replace(URL_TEXT, "").length > 70 && !RANGE.test(text)) {
       block.bullets.push(text);
       continue;
     }
@@ -187,11 +195,12 @@ function toProject({ head, bullets }: Block): ProjectDraft {
 
 function toSkills(lines: Line[]): ResumeDraft["skill"] {
   const seen = new Set<string>();
-  return lines.flatMap(({ text }) => {
+  return lines.flatMap(({ text: raw }) => {
+    const text = raw.replace(/https?:\/\/\S+/g, "");
     const labelled = /^([^:,]{2,40}):\s*(.*)$/.exec(text);
     const group = labelled ? trimEnds(labelled[1] ?? "") : "";
-    return commas(labelled ? (labelled[2] ?? "") : text).flatMap((raw) => {
-      const name = raw.replace(/\.$/, "").replace(/^and\s+/i, "");
+    return commas(labelled ? (labelled[2] ?? "") : text).flatMap((skill) => {
+      const name = skill.replace(/\.$/, "").replace(/^and\s+/i, "");
       if (!name || seen.has(name.toLowerCase())) return [];
       seen.add(name.toLowerCase());
       return [{ name, group }];
@@ -274,10 +283,12 @@ export function parseResume(text: string): ResumeDraft {
     unsorted: [],
   };
   const top: string[] = [];
-  const sections: { kind: SectionKind | "other"; title: string; lines: string[] }[] = [];
+  const sections: { kind: Heading; title: string; lines: string[] }[] = [];
   for (const raw of text.normalize("NFC").replace(/[\u200b\u200c\ufeff\u00ad]/g, "").replace(/\u00a0/g, " ").split(/\r\n?|\n|\f/).flatMap(shorten)) {
     const line = raw.trim();
     // Page numbers belong to the old file.
+    // An empty line says that a bullet has ended.
+    if (!line && sections.at(-1)?.lines.length) sections.at(-1)?.lines.push("");
     if (!line || /^(?:page\s*)?\d{1,2}(?:\s*(?:of|\/)\s*\d{1,2})?$/i.test(line)) continue;
     const kind = headingOf(line);
     const inline = kind ? undefined : /^([^:]{3,30}):\s+(.+)$/.exec(line);
@@ -286,10 +297,12 @@ export function parseResume(text: string): ResumeDraft {
     else if (inlineKind) sections.push({ kind: inlineKind, title: inline?.[1] ?? "", lines: [inline?.[2] ?? ""] });
     else (sections.at(-1)?.lines ?? top).push(line);
   }
+  top.push(...sections.filter((section) => section.kind === "contact").flatMap((section) => section.lines.filter(Boolean)));
   readTop(top, draft.profile, draft.unsorted);
   for (const { kind, title, lines: raw } of sections) {
+    if (kind === "contact") continue;
     if (kind === "other") {
-      if (raw.length) draft.unsorted.push(`${title}:`, ...raw);
+      if (raw.length) draft.unsorted.push(`${title}:`, ...raw.filter(Boolean));
       continue;
     }
     if (raw.length && !draft.order.includes(kind)) draft.order.push(kind);

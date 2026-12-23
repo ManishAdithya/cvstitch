@@ -8,6 +8,7 @@ import { sortedVersions } from "@/domain/queries";
 import { SECTION_TITLES } from "@/domain/resolveResume";
 import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
 import type { ListKind } from "@/domain/types";
+import { FileProblem, readResumeFile } from "./readFile";
 import { dispatch, store, useApp } from "@/state/store";
 import { Button, Field, TextButton } from "@/ui/controls";
 import { announce } from "@/ui/focus";
@@ -28,12 +29,16 @@ const PROFILE: [key: Exclude<keyof ResumeDraft["profile"], "links">, label: stri
 type Entry = Record<string, string | undefined> & { bullets?: never };
 type AnyEntry = Entry | (Record<string, string | undefined> & { bullets: string[] });
 
-/** Paste, check, save. The library does not change until the last step. */
+/** Choose a file or paste, check, save. The library does not change until the last step. */
 export function ImportPage() {
   const router = useRouter();
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<ResumeDraft>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ text: string; from: "file" | "text" }>();
+  const [note, setNote] = useState("");
+  const [reading, setReading] = useState(false);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("My resume");
   const [makeResume, setMakeResume] = useState(true);
   const hasProfile = useApp((s) => !!s.items[PROFILE_ID]);
@@ -50,9 +55,28 @@ export function ImportPage() {
 
   const read = () => {
     const next = parseResume(text);
-    if (isEmptyDraft(next)) return setError(text.trim() ? "Nothing could be recognised. Check that the text has headings such as Experience, Education and Skills." : "Paste your resume first.");
-    setError("");
+    if (isEmptyDraft(next)) return setError({ from: "text", text: text.trim() ? "Nothing could be recognised. Check that the text has headings such as Experience, Education and Skills." : "Paste your resume first." });
+    setError(undefined);
     setDraft(next);
+  };
+  const readFile = async (file: File) => {
+    if (reading) return;
+    setError(undefined);
+    setReading(true);
+    announce(`Reading ${file.name}`);
+    try {
+      const found = await readResumeFile(file);
+      if (found.text.length > MAX) throw new FileProblem("This file has far more text than a resume. Choose another one, or paste only the resume part below.");
+      const next = parseResume(found.text);
+      setText(found.text);
+      setNote(found.note ?? "");
+      if (isEmptyDraft(next)) throw new FileProblem("The text was read, but no resume could be recognised in it. It is in the box below, so you can fix it and sort it from there.");
+      setDraft(next);
+    } catch (problem) {
+      setError({ from: "file", text: problem instanceof FileProblem ? problem.message : "This file could not be read. Try copying its text and pasting it below." });
+    } finally {
+      setReading(false);
+    }
   };
   const save = () => {
     if (!draft) return;
@@ -70,24 +94,62 @@ export function ImportPage() {
           {draft ? "Check what we found" : "Import a resume"}
         </h1>
         {draft ? (
-          <Review draft={draft} onChange={setDraft} hasProfile={hasProfile} />
+          <>
+            {note && <p className="on-light mb-6 border-l-4 border-thread p-5 sm:px-8">{note}</p>}
+            <Review draft={draft} onChange={setDraft} hasProfile={hasProfile} />
+          </>
         ) : (
           <div className="on-light rise p-5 sm:p-8">
-            <h2 className="heading text-[24px]">Paste your current resume</h2>
-            <p className="mb-5 mt-2 max-w-[62ch] text-sage">Open it in Word, Google Docs or a PDF reader. Select everything with Ctrl+A, copy it with Ctrl+C, then paste it here. You can check and fix everything before it is saved.</p>
+            <h2 className="heading text-[24px]">Choose your resume file</h2>
+            <p className="mb-5 mt-2 max-w-[62ch] text-sage">Use a PDF, or the .tex file if you made it in LaTeX or Overleaf. The file is read in this browser and is never uploaded. You can check and fix everything before it is saved.</p>
+            <input
+              ref={input}
+              type="file"
+              accept=".pdf,.tex,application/pdf"
+              aria-label="Resume file"
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void readFile(file);
+              }}
+            />
+            <div
+              className={`flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[4px] border-2 border-dashed p-5 transition-colors duration-150 sm:p-7 ${over ? "border-thread bg-paper" : "border-field"}`}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setOver(true);
+              }}
+              onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setOver(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setOver(false);
+                const file = event.dataTransfer.files[0];
+                if (file) void readFile(file);
+              }}
+            >
+              <Button aria-disabled={reading} aria-describedby={error?.from === "file" ? "file-error" : undefined} onClick={() => !reading && input.current?.click()}>
+                {reading ? "Reading your file" : "Choose a PDF or .tex file"}
+              </Button>
+              <p className="hidden text-[15px] text-sage split:block">or drop it here</p>
+            </div>
+            <div role="alert">{error?.from === "file" && <p id="file-error" className="mt-3 font-semibold text-alert">{error.text}</p>}</div>
+            <h2 className="heading mt-10 border-t border-line pt-8 text-[24px]">Or paste the text</h2>
+            <p className="mb-5 mt-2 max-w-[62ch] text-sage">For Word or Google Docs, open your resume, select everything with Ctrl+A, copy it with Ctrl+C, then paste it here.</p>
             <label className="text-[14px] font-semibold">
               Resume text
               <textarea
                 rows={14}
                 maxLength={MAX}
                 value={text}
-                aria-describedby={error ? "import-error" : undefined}
-                aria-invalid={error ? true : undefined}
-                onChange={(event) => (setText(event.target.value), setError(""))}
+                aria-describedby={error?.from === "text" ? "import-error" : undefined}
+                aria-invalid={error?.from === "text" ? true : undefined}
+                onChange={(event) => (setText(event.target.value), setNote(""), setError(undefined))}
                 className="mt-1 block max-h-[60dvh] min-h-[300px] w-full rounded-[4px] border border-field bg-paper px-3 py-2.5 text-[16px] font-normal"
               />
             </label>
-            <div role="alert">{error && <p id="import-error" className="mt-3 font-semibold text-alert">{error}</p>}</div>
+            <div role="alert">{error?.from === "text" && <p id="import-error" className="mt-3 font-semibold text-alert">{error.text}</p>}</div>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Button onClick={read}>Sort it for me</Button>
               <p className="text-[15px] text-sage">Your text stays in this browser.</p>

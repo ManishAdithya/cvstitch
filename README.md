@@ -8,7 +8,7 @@ Keep one library of your experience and build a tailored, one-page resume from i
 
 **What it does**
 - Builds each resume from one library, with a live A4 preview that says whether it fits on one page
-- Imports an existing resume from pasted text, with a check before anything is saved
+- Imports an existing resume from a PDF, a `.tex` file or pasted text, with a check before anything is saved
 - Compares a resume with a job post and points to library items that cover missing keywords
 - Reorders sections, jobs, projects and bullets by dragging, in the lists or on the page
 - Undoes and redoes every change
@@ -71,6 +71,7 @@ tests/          unit, e2e, performance
 | Word files written by hand: a few XML files in an uncompressed zip | A docx library | About 150 lines for one layout, and nothing extra to download |
 | Undo keeps earlier states | An inverse for every action | States share unchanged records, so 100 steps are cheap, and a new action gets undo for free |
 | Keywords come from a word list, the person's own skills and capital-letter names | An AI service | Private, free and explainable. It misses skills it does not know |
+| `pdfjs-dist` to read PDFs, loaded only when someone picks one | Writing a PDF reader, or uploading the file to a server | PDFs compress and re-encode their text, so a home-made reader would be unreliable. The file never leaves the browser |
 | Hand-written import validation | A schema library | One file format, clear messages, and unknown fields are dropped |
 | `@axe-core/playwright` (tests only) | Manual checks alone | Catches missing labels and poor contrast on every run |
 
@@ -87,6 +88,8 @@ tests/          unit, e2e, performance
 **Matching a job post.** `matchJob` reads the output of `resolveResume`, so it compares what is really on the page. Words that are also ordinary English, such as Go, React and Excel, only count with the right capitals or in a list. It shows a count of words, not a score, and says so.
 
 **Importing a resume.** `parseResume` finds headings, then uses dates, bullet marks and common role and school words to sort the lines. It guesses, so every field can be corrected first, and lines it cannot place are listed instead of dropped.
+
+**Importing a file.** Every file becomes plain text first, then goes through `parseResume`. A PDF only stores pieces of text at positions, so `pdfToText` rebuilds lines, joins wrapped ones, reads two columns one after the other (only when both have a section heading) and turns drawn dots into bullets. `latexToText` follows the file's own `\newcommand` definitions, knows the commands of common resume classes and keeps the text inside any other command. It has step and depth limits, so a broken file cannot hang the page.
 
 **Dragging.** `useDragOrder` serves the library, the section list and the page. It moves the innermost thing under the pointer that has somewhere to go. It uses pointer events and only shows where that would land, so nothing is reordered or measured until the drop. The up and down buttons do the same from the keyboard. On a touch screen, dragging works from the handles in the list.
 
@@ -121,6 +124,7 @@ tests/          unit, e2e, performance
 - If two tabs edit the same item at the same moment, the last save wins.
 - One resume template, and A4 only.
 - Word and LaTeX files use other fonts and break lines differently, so check the length there. The Word file was checked in Word. The LaTeX file has not been compiled as part of the tests.
-- Import reads pasted text, not files, and works best with English headings. Unusual layouts need more correcting.
+- Import reads PDF, `.tex` and pasted text, and works best with English headings. Unusual layouts need more correcting. Scanned PDFs have no text to read, and Word files have to be saved as PDF first.
+- PDF import was tested with files made by Chromium and Word, not with ones made by LaTeX or design tools. A `.tex` file that is split into several files is read one file at a time.
 - Undo lasts until the page is reloaded.
 - A resume card's fabric follows its position in the list, so deleting a resume can change the colour of later ones.
