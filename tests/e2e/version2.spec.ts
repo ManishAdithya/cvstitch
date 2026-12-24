@@ -173,9 +173,10 @@ test("imports a pasted resume after a check", async ({ page }) => {
   await page.getByRole("button", { name: "Sort it for me" }).click();
   await expect(page.getByRole("heading", { name: "Check what we found" })).toBeFocused();
   await expect(page.getByLabel("Full name")).toHaveValue("Ravi Testname");
-  await expect(page.getByText("Chess")).toBeVisible();
+  await expect(page.getByLabel("Section name")).toHaveValue("Hobbies");
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Chess");
   await page.getByLabel("Company or organisation").fill("Sample Pay");
-  await page.getByRole("button", { name: "Leave this out: skill 1" }).click();
+  await page.getByLabel("Skills", { exact: true }).fill("SQL");
   await page.getByLabel("Resume name").fill("Old one");
   await page.getByRole("button", { name: "Add to my library" }).click();
   await expect(page.getByRole("heading", { name: "Old one", level: 1 })).toBeVisible();
@@ -183,6 +184,7 @@ test("imports a pasted resume after a check", async ({ page }) => {
   await expect(sheet).toContainText("Sample Pay, Developer");
   await expect(sheet).toContainText("Built the settlement service.");
   await expect(sheet).toContainText("SQL");
+  await expect(sheet).toContainText("Chess");
   await expect(sheet).not.toContainText("Java");
   await undo(page).click();
   await expect(page.getByRole("heading", { name: /This resume isn.t here/ })).toBeVisible();

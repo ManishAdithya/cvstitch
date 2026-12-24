@@ -37,11 +37,51 @@ test("reads a two-column PDF without uploading it", async ({ page }) => {
   await expect(page.getByLabel("Bullets, one per line").first()).toHaveValue("Built sales dashboards that the store managers in forty towns open every morning before the first customers arrive\nTrained 12 people");
   await expect(page.getByLabel("Project name")).toHaveValue("Stock Watch");
   await expect(page.getByLabel("Project link")).toHaveValue("https://github.com/example-meera/stock");
-  await expect(page.getByLabel("Skill", { exact: true })).toHaveCount(3);
+  await expect(page.getByLabel("Skills", { exact: true })).toHaveValue("Python, SQL, Power BI");
   await expect(page.getByRole("heading", { name: "Not sorted" })).toHaveCount(0);
   await page.getByRole("button", { name: "Add to my library" }).click();
   await expect(preview(page).locator(".resume")).toContainText("Warns when a shelf runs low");
   expect(sent).toEqual([]);
+});
+
+const NESTED = `<style>body{font:13px Arial;margin:0}h1{text-align:center}h2{font-size:17px;margin:10px 0 4px}p{margin:2px 0}.row{display:flex;justify-content:space-between}.in{margin-left:14px}</style>
+<h1>Meera Sample</h1><p>meera@example.com</p>
+<h2>TECHNICAL SKILLS</h2><p>• <b>Languages:</b>Java, Python, SQL</p><p>• <b>Tools:</b>Git, Docker</p>
+<h2>PROJECTS</h2>
+<div class="row"><b>• StudyHub – Class Notes Platform</b><i>Nov 2024 – Present</i></div><div class="row in"><i>React, Vite, Tailwind, Node.js, Express, MongoDB</i><span><a href="https://studyhub.example.com/">Live</a> <a href="https://github.com/example/studyhub">Code</a></span></div><p class="in">◦ Built a notes platform used by 50 students</p><p class="in">◦ Added reminders</p>
+<div class="row"><b>• Paper Lens – Exam Analyser</b><i>Nov 2024</i></div><div class="row in"><i>Python, FastAPI, SQLite</i><a href="https://github.com/example/lens">Code</a></div><p class="in">◦ Reads old exam papers</p>
+<h2>CERTIFICATIONS AND EVENTS</h2><div class="row"><span>• <a href="https://example.com/cert">The Python Course</a>, Example Academy</span><i>Aug 2023</i></div>
+<h2>LANGUAGES</h2><p>English, Marathi (read, write, speak)</p>`;
+
+test("keeps each project whole, and edits skills one group at a time", async ({ page }) => {
+  await page.goto("/import");
+  await choose(page, "nested.pdf", await makePdf(page, NESTED));
+  await checking(page);
+  const values = (label: string) => page.getByLabel(label, { exact: true }).evaluateAll((all) => all.map((field) => (field as HTMLInputElement).value));
+  expect(await values("Project name")).toEqual(["StudyHub – Class Notes Platform", "Paper Lens – Exam Analyser"]);
+  expect(await values("Website link")).toEqual(["https://studyhub.example.com/", ""]);
+  expect(await values("Bullets, one per line")).toEqual(["Built a notes platform used by 50 students\nAdded reminders", "Reads old exam papers"]);
+  await expect(page.getByLabel("Certification", { exact: true })).toHaveValue("The Python Course");
+  await expect(page.getByLabel("Link", { exact: true })).toHaveValue("https://example.com/cert");
+  await expect(page.getByLabel("Section name")).toHaveValue("Languages");
+  expect(await values("Group")).toEqual(["Languages", "Tools"]);
+  const first = page.getByRole("group", { name: "Skill group 1" }).getByLabel("Skills");
+  await first.press("End");
+  await first.pressSequentially(", Go, ");
+  await expect(first).toHaveValue("Java, Python, SQL, Go, ");
+  await page.getByRole("button", { name: "Leave out: Tools" }).click();
+  await page.getByRole("button", { name: "Add a group" }).click();
+  await page.keyboard.type("Cloud");
+  await page.getByRole("group", { name: "Skill group 2" }).getByLabel("Skills").fill("AWS (S3, EC2), Docker");
+  await expect(page.getByRole("heading", { name: "Not sorted" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add to my library" }).click();
+  const resume = preview(page).locator(".resume");
+  await expect(resume).toContainText("Languages: Java, Python, SQL, Go");
+  await expect(resume).toContainText("Cloud: AWS (S3, EC2), Docker");
+  await expect(resume).not.toContainText("Git, Docker");
+  await expect(resume).toContainText("Nov 2024 – Present");
+  await expect(resume.getByRole("heading", { name: "Certifications and Events" })).toBeVisible();
+  await expect(resume).toContainText("English, Marathi (read, write, speak)");
 });
 
 test("reads back a PDF that this app exported", async ({ page }) => {

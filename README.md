@@ -102,7 +102,7 @@ tests/          unit, e2e, performance
 
 **Matching a job post.** `matchJob` reads the output of `resolveResume`, so it compares what is really on the page. Words that are also ordinary English, such as Go, React and Excel, only count with the right capitals or in a list. It shows a count of words, not a score, and says so.
 
-**Importing a resume.** `parseResume` finds headings, then uses dates, bullet marks and common role and school words to sort the lines. It guesses, so every field can be corrected first, and lines it cannot place are listed instead of dropped.
+**Importing a resume.** `parseResume` finds headings, then uses dates, bullet marks and common role and school words to sort the lines. It guesses, so every field can be corrected first, and lines it cannot place are listed instead of dropped. When both the entries and the points inside them have bullet marks, it tells them apart by the kind of mark or by the date at the end of the line. Sections the app does not know, such as Languages, become sections of their own. Skills are checked one group at a time, as text with commas.
 
 **Importing a file.** Every file becomes plain text first, then goes through `parseResume`. A PDF only stores pieces of text at positions, so `pdfToText` rebuilds lines, joins wrapped ones, reads two columns one after the other (only when both have a section heading) and turns drawn dots into bullets. `latexToText` follows the file's own `\newcommand` definitions, knows the commands of common resume classes and keeps the text inside any other command. It has step and depth limits, so a broken file cannot hang the page.
 
@@ -140,5 +140,5 @@ tests/          unit, e2e, performance
 - One resume template, and A4 only.
 - Word and LaTeX files use other fonts and break lines differently, so check the length there. The Word file was checked in Word. The LaTeX file has not been compiled as part of the tests.
 - Import reads PDF, `.tex` and pasted text, and works best with English headings. Unusual layouts need more correcting. Scanned PDFs have no text to read, and Word files have to be saved as PDF first.
-- PDF import was tested with files made by Chromium and Word, not with ones made by LaTeX or design tools. A `.tex` file that is split into several files is read one file at a time.
+- PDF import was tested with files made by Chromium and Word and with one made by LaTeX, not with ones made by design tools. Links inside bullets are not kept. A `.tex` file that is split into several files is read one file at a time.
 - Undo lasts until the page is reloaded.

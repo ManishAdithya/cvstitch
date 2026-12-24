@@ -41,9 +41,9 @@ const escapeUrl = (url: string) => url.replace(/[{}\\]/g, encodeURIComponent).re
 const link = ({ text, href }: TextLink) => (href ? `\\href{${escapeUrl(href)}}{${escapeLatex(text)}}` : escapeLatex(text));
 
 function entryLines(entry: ResumeEntry): string[] {
-  const title = [`\\textbf{${escapeLatex(entry.title)}}`, entry.links.map(link).join(" \\textbar{} ")].filter(Boolean).join(" ");
+  const title = [entry.title && `\\textbf{${escapeLatex(entry.title)}}`, entry.links.map(link).join(" \\textbar{} ")].filter(Boolean).join(" ");
   return [
-    `\\entry{${title}}{${escapeLatex(entry.aside)}}`,
+    ...(title || entry.aside ? [`\\entry{${title}}{${escapeLatex(entry.aside)}}`] : []),
     ...(entry.detail ? [`${escapeLatex(entry.detail)}\\par`] : []),
     ...(entry.bullets.length ? ["\\begin{itemize}", ...entry.bullets.map((bullet) => `  \\item {}${escapeLatex(bullet.text)}`), "\\end{itemize}"] : []),
     "",

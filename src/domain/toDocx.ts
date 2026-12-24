@@ -46,7 +46,7 @@ export function docxFiles(doc: ResumeDocument): Record<string, string> {
       const links = entry.links.map((item, i) => run(i ? " | " : " ", '<w:b w:val="0"/>') + link(item)).join("");
       const aside = entry.aside ? `<w:r><w:tab/></w:r>${run(entry.aside, '<w:b w:val="0"/>')}` : "";
       const alone = !entry.detail && !entry.bullets.length;
-      body.push(paragraph("Heading2", run(entry.title) + links + aside, alone ? '<w:keepNext w:val="0"/>' : ""));
+      if (entry.title || links || aside) body.push(paragraph("Heading2", run(entry.title) + links + aside, alone ? '<w:keepNext w:val="0"/>' : ""));
       if (entry.detail) body.push(paragraph("Normal", run(entry.detail)));
       for (const bullet of entry.bullets) body.push(paragraph("ListBullet", run(bullet.text)));
     }

@@ -66,10 +66,11 @@ function toEntry(state: AppState, version: Version, item: ListItem): ResumeEntry
   let entry: ResumeEntry;
   switch (item.kind) {
     case "experience":
-      entry = make(joinText([item.organisation, item.role], ", "), dateRange(item), { bullets: resolveBullets(state, version, item.id) });
+      entry = make(joinText([item.organisation, item.role], ", "), dateRange(item), { detail: item.location?.trim(), bullets: resolveBullets(state, version, item.id) });
       break;
     case "project":
-      entry = make(item.name, item.tech, { links: links(item.url, item.website), bullets: resolveBullets(state, version, item.id) });
+      // With a date on the right, the technologies get a line of their own.
+      entry = make(item.name, item.date?.trim() || item.tech, { detail: item.date?.trim() ? item.tech.trim() : "", links: links(item.url, item.website), bullets: resolveBullets(state, version, item.id) });
       break;
     case "education":
       entry = make(joinText([item.qualification, item.institution], ", "), dateRange(item), { detail: item.detail.trim() });
@@ -78,7 +79,8 @@ function toEntry(state: AppState, version: Version, item: ListItem): ResumeEntry
       entry = make(joinText([item.name, item.issuer], ", "), item.year, { links: links(item.url) });
       break;
     case "own":
-      entry = make(joinText([item.title, item.detail], ", "), item.date, { links: links(item.url), bullets: resolveBullets(state, version, item.id) });
+      // Without a title it is plain text, such as a line of languages.
+      entry = make(item.title.trim() ? joinText([item.title, item.detail], ", ") : "", item.date, { detail: item.title.trim() ? "" : item.detail.trim(), links: links(item.url), bullets: resolveBullets(state, version, item.id) });
       break;
     case "skill":
       return undefined;

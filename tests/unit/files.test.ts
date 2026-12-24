@@ -20,13 +20,14 @@ describe("reading a .tex file", () => {
       {
         organisation: "Sample Payments",
         role: "Backend Developer",
+        location: "Pune, India",
         start: "June 2020",
         end: "Present",
         bullets: ["Cut report time by 40% using Java & SQL, for a team that runs forty reports every night across 3 regions", "Wrote the team guide"],
       },
-      { organisation: "Example Retail", role: "Software Intern", start: "Jan. 2020", end: "May 2020", bullets: ["Tested the checkout page"] },
+      { organisation: "Example Retail", role: "Software Intern", location: "Bengaluru, India", start: "Jan. 2020", end: "May 2020", bullets: ["Tested the checkout page"] },
     ]);
-    expect(draft.project).toEqual([{ name: "Ledger Buddy", tech: "Java, Spring Boot", url: "https://github.com/example-ravi/ledger", website: "", bullets: ["Imports bank statements"] }]);
+    expect(draft.project).toEqual([{ name: "Ledger Buddy", tech: "Java, Spring Boot", url: "https://github.com/example-ravi/ledger", website: "", date: "June 2021", bullets: ["Imports bank statements"] }]);
     expect(draft.skill.map(({ group, name }) => `${group}: ${name}`)).toEqual(["Languages: Java", "Languages: SQL", "Languages: C#", "Tools: Git", "Tools: Docker"]);
     expect(draft.education).toMatchObject([{ institution: "Sample Institute of Technology", qualification: "B.Tech in Computer Science", start: "Aug. 2016", end: "May 2020" }]);
     expect(draft.unsorted).toEqual([]);
@@ -35,7 +36,7 @@ describe("reading a .tex file", () => {
   it("knows the commands of resume classes", () => {
     const draft = read(MODERNCV);
     expect(draft.profile).toMatchObject({ name: "Meera Sample", headline: "Data Analyst", email: "meera@example.com", phone: "+91 55502 00000", links: ["https://linkedin.com/in/example-meera"] });
-    expect(draft.experience).toEqual([{ organisation: "Example Retail", role: "Data Analyst", start: "2021", end: "Present", bullets: ["Weekly reports:", "Built sales dashboards", "Trained 12 people"] }]);
+    expect(draft.experience).toEqual([{ organisation: "Example Retail", role: "Data Analyst", location: "Kochi", start: "2021", end: "Present", bullets: ["Weekly reports:", "Built sales dashboards", "Trained 12 people"] }]);
     expect(draft.education).toMatchObject([{ qualification: "B.Sc in Statistics", institution: "Example University", start: "2017", end: "2020" }]);
     expect(draft.skill).toHaveLength(4);
   });
@@ -51,6 +52,11 @@ describe("reading a .tex file", () => {
       expect(draft.project.flatMap((project) => project.bullets)).toEqual(bullets("project"));
       expect(draft.unsorted).toEqual([]);
     }
+  });
+
+  it("tells lists inside lists apart", () => {
+    const draft = read("\\begin{document}\\section{Projects}\\begin{itemize}\\item \\textbf{StudyHub -- Notes Platform} \\hfill Nov 2024 \\\\ React, Node.js \\begin{itemize}\\item Built it\\item Ran it\\end{itemize}\\item \\textbf{Lens} \\hfill 2023 \\begin{itemize}\\item Reads scans\\end{itemize}\\end{itemize}\\end{document}");
+    expect(draft.project).toMatchObject([{ name: "StudyHub – Notes Platform", tech: "React, Node.js", date: "Nov 2024", bullets: ["Built it", "Ran it"] }, { name: "Lens", date: "2023", bullets: ["Reads scans"] }]);
   });
 
   it("handles symbols, accents, comments and definitions with a default", () => {
@@ -93,6 +99,15 @@ describe("putting PDF text back in order", () => {
       "• Built the settlement service that handles two million payments a day and Keeps working when a region is down", "",
       "Projects", "Ledger Buddy\thttps://github.com/example/ledger", "• Imports bank statements",
     ]);
+  });
+
+  it("keeps the links of entries that have a bullet mark, and drops icons", () => {
+    const cert = at(52, 745, "Python Course");
+    const code = at(500, 700, "\u0080 Live");
+    const text = pdfToText([{ pieces: [at(40, 760, "Certifications", 13), at(40, 745, "•"), cert, at(118, 745, ", Example Academy"), at(480, 745, "Aug 2023"), at(40, 730, "Projects", 13), at(40, 712, "•"), at(52, 712, "StudyHub"), at(480, 712, "Nov 2024"), at(52, 700, `${"Long Technology Name, ".repeat(5)}Java`, 6), code, at(52, 688, "◦"), at(64, 688, "Built it")], links: [over(cert, "https://example.com/cert"), over(code, "https://studyhub.example.com")] }]);
+    const draft = parseResume(text);
+    expect(draft.certification).toEqual([{ name: "Python Course", issuer: "Example Academy", year: "Aug 2023", url: "https://example.com/cert" }]);
+    expect(draft.project).toMatchObject([{ name: "StudyHub", date: "Nov 2024", url: "https://studyhub.example.com", bullets: ["Built it"] }]);
   });
 
   it("reads two columns one after the other, also across pages", () => {

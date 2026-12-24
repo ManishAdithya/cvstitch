@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { draftToState, isEmptyDraft, parseResume } from "@/domain/importText";
-import type { ResumeDraft } from "@/domain/importText";
+import { draftToState, isEmptyDraft, parseResume, splitSkills } from "@/domain/importText";
+import type { OwnDraft, ResumeDraft } from "@/domain/importText";
+import { newId } from "@/domain/factory";
 import { sortedVersions } from "@/domain/queries";
 import { usualTitle } from "@/domain/sections";
 import { LIST_KINDS, PROFILE_ID } from "@/domain/types";
-import type { BuiltKind } from "@/domain/types";
+import type { BuiltKind, Id } from "@/domain/types";
 import { FileProblem, readResumeFile } from "./readFile";
 import { dispatch, store, useApp } from "@/state/store";
 import { Button, Field, TextButton } from "@/ui/controls";
@@ -16,15 +17,18 @@ import { Page } from "@/ui/Shell";
 
 const MAX = 60_000;
 
-const FIELDS: Record<BuiltKind, [key: string, label: string][]> = {
-  experience: [["organisation", "Company or organisation"], ["role", "Role"], ["start", "Start"], ["end", "End"]],
-  project: [["name", "Project name"], ["tech", "Technologies"], ["url", "Project link"], ["website", "Website link"]],
-  skill: [["name", "Skill"], ["group", "Group"]],
+/** Names and technologies are long, so they get a row of their own. */
+const FIELDS: Record<BuiltKind, [key: string, label: string, wide?: boolean][]> = {
+  experience: [["organisation", "Company or organisation"], ["role", "Role"], ["start", "Start"], ["end", "End"], ["location", "Location"]],
+  project: [["name", "Project name", true], ["tech", "Technologies", true], ["url", "Project link"], ["website", "Website link"], ["date", "Date"]],
+  skill: [],
   education: [["qualification", "Qualification"], ["institution", "School or university"], ["start", "Start"], ["end", "End"], ["detail", "Detail"]],
-  certification: [["name", "Certification"], ["issuer", "Issued by"], ["year", "Year"], ["url", "Link"]],
+  certification: [["name", "Certification", true], ["issuer", "Issued by"], ["year", "Year"], ["url", "Link", true]],
 };
 const ONE: Record<BuiltKind, string> = { experience: "Job", project: "Project", skill: "Skill", education: "Education", certification: "Certification" };
 const PROFILE: [key: Exclude<keyof ResumeDraft["profile"], "links" | "extra">, label: string][] = [["name", "Full name"], ["headline", "Headline"], ["location", "Location"], ["email", "Email"], ["phone", "Phone"]];
+
+const OWN_FIELDS: [key: "title" | "detail" | "date" | "url", label: string][] = [["title", "Title"], ["detail", "Text"], ["date", "Date"], ["url", "Link"]];
 
 type Entry = Record<string, string | undefined> & { bullets?: never };
 type AnyEntry = Entry | (Record<string, string | undefined> & { bullets: string[] });
@@ -81,7 +85,7 @@ export function ImportPage() {
   const save = () => {
     if (!draft) return;
     const old = new Set(Object.keys(store.state.versions));
-    dispatch({ type: "state/add", state: draftToState(draft, makeResume ? name.trim() || "My resume" : undefined) });
+    dispatch({ type: "state/add", state: draftToState(draft, makeResume ? name.trim() || "My resume" : undefined, store.state.items) });
     announce("Added to your library");
     const made = sortedVersions(store.state.versions).find((version) => !old.has(version.id));
     router.push(made ? `/edit?v=${made.id}` : "/library?kind=experience");
@@ -187,6 +191,9 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
     const list = draft[kind] as unknown as AnyEntry[];
     onChange({ ...draft, [kind]: entry ? list.map((old, i) => (i === index ? entry : old)) : list.filter((_, i) => i !== index) });
   };
+  // Kept on the page while its text is being retyped.
+  const [hasSkills] = useState(draft.skill.length > 0);
+  const setOwn = (index: number, own: OwnDraft | undefined) => onChange({ ...draft, own: own ? draft.own.map((old, i) => (i === index ? own : old)) : draft.own.filter((_, i) => i !== index) });
   const setProfile = (patch: Partial<ResumeDraft["profile"]>) => onChange({ ...draft, profile: { ...draft.profile, ...patch } });
   return (
     <div className="space-y-6">
@@ -217,7 +224,8 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
           </div>
         )}
       </section>
-      {LIST_KINDS.filter((kind) => draft[kind].length).map((kind) => {
+      {LIST_KINDS.filter((kind) => (kind === "skill" ? hasSkills : draft[kind].length)).map((kind) => {
+        if (kind === "skill") return <SkillGroups key={kind} skills={draft.skill} onChange={(skill) => onChange({ ...draft, skill })} />;
         const entries = draft[kind] as unknown as AnyEntry[];
         return (
           <section key={kind} className="on-light rounded-[6px] p-5 sm:p-8">
@@ -226,14 +234,16 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
             </h2>
             <ul>
               {entries.map((entry, index) => (
-                <li key={index} className={`border-b border-line last:border-0 ${kind === "skill" ? "py-2" : "py-5"}`}>
+                <li key={index} className="border-b border-line py-5 last:border-0">
                   <fieldset>
                     <legend className="sr-only">
                       {ONE[kind]} {index + 1}
                     </legend>
-                    <div className={`grid gap-x-6 gap-y-4 ${kind === "skill" ? "grid-cols-2" : "sm:grid-cols-2"}`}>
-                      {FIELDS[kind].map(([key, label]) => (
-                        <Field key={key} label={label} value={String(entry[key] ?? "")} onChange={(value) => setEntry(kind, index, { ...entry, [key]: value } as AnyEntry)} />
+                    <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                      {FIELDS[kind].map(([key, label, wide]) => (
+                        <div key={key} className={wide ? "col-span-full" : ""}>
+                          <Field label={label} value={String(entry[key] ?? "")} onChange={(value) => setEntry(kind, index, { ...entry, [key]: value } as AnyEntry)} />
+                        </div>
                       ))}
                       {entry.bullets && <Lines label="Bullets, one per line" value={entry.bullets} onChange={(bullets) => setEntry(kind, index, { ...entry, bullets } as AnyEntry)} />}
                     </div>
@@ -247,19 +257,99 @@ function Review({ draft, onChange, hasProfile }: { draft: ResumeDraft; onChange:
           </section>
         );
       })}
+      {draft.own.map((own, index) => (
+        <OwnSection key={own.kind} own={own} onChange={(next) => setOwn(index, next)} />
+      ))}
     </div>
   );
 }
 
+/** One line per group, because editing dozens of skills one at a time takes far too long. */
+function SkillGroups({ skills, onChange }: { skills: ResumeDraft["skill"]; onChange: (skills: ResumeDraft["skill"]) => void }) {
+  const [groups, setGroups] = useState(() => {
+    const names = new Map<string, string[]>();
+    for (const { group, name } of skills) names.set(group, [...(names.get(group) ?? []), name]);
+    return [...names].map(([group, list]) => ({ id: newId(), group, text: list.join(", ") }));
+  });
+  const [added, setAdded] = useState<Id>();
+  // What was typed stays as it is. Only the draft gets the separate skills.
+  const save = (next: typeof groups) => {
+    setGroups(next);
+    onChange(next.flatMap(({ group, text }) => splitSkills(text).map((name) => ({ name, group: group.trim() }))));
+  };
+  const change = (id: Id, patch: { group?: string; text?: string }) => save(groups.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  return (
+    <section className="on-light rounded-[6px] p-5 sm:p-8">
+      <h2 className="heading text-[24px]">
+        {usualTitle("skill")} <span className="font-medium text-quiet">{skills.length}</span>
+      </h2>
+      <p className="mt-2 text-quiet">Put a comma between skills. Each group is one line on your resume.</p>
+      <ul className="mt-2">
+        {groups.map((row, index) => (
+          <li key={row.id} className="border-b border-line py-4 last:border-0">
+            <fieldset className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)_auto]">
+              <legend className="sr-only">Skill group {index + 1}</legend>
+              <Field autoFocus={added === row.id} label="Group" value={row.group} onChange={(group) => change(row.id, { group })} />
+              <Lines label="Skills" rows={Math.max(1, Math.ceil(row.text.length / 58))} value={[row.text]} onChange={(lines) => change(row.id, { text: lines.join(" ") })} />
+              <TextButton className="justify-self-start sm:mt-7" aria-label={`Leave out: ${row.group || `skill group ${index + 1}`}`} onClick={() => save(groups.filter((other) => other.id !== row.id))}>
+                Leave out
+              </TextButton>
+            </fieldset>
+          </li>
+        ))}
+      </ul>
+      <TextButton
+        onClick={() => {
+          const id = newId();
+          setAdded(id);
+          save([...groups, { id, group: "", text: "" }]);
+        }}
+      >
+        Add a group
+      </TextButton>
+    </section>
+  );
+}
+
+/** A section the library does not have yet. Only the fields that were filled are shown. */
+function OwnSection({ own, onChange }: { own: OwnDraft; onChange: (own: OwnDraft | undefined) => void }) {
+  const [shown] = useState(() => own.entries.map((entry) => OWN_FIELDS.filter(([key]) => entry[key])));
+  const setEntry = (index: number, patch: Partial<OwnDraft["entries"][number]>) => onChange({ ...own, entries: own.entries.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)) });
+  return (
+    <section aria-label={own.title || "Another section"} className="on-light rounded-[6px] p-5 sm:p-8">
+      <h2 className="heading text-[24px]">{own.title || "Another section"}</h2>
+      <p className="mb-4 mt-2 text-quiet">This is added to your library as a section of its own.</p>
+      <div className="max-w-[360px]">
+        <Field label="Section name" value={own.title} onChange={(title) => onChange({ ...own, title })} />
+      </div>
+      <ul>
+        {own.entries.map((entry, index) => (
+          <li key={index} className="border-b border-line py-5 last:border-0 last:pb-2">
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              {(shown[index] ?? []).map(([key, label]) => (
+                <div key={key} className={key === "detail" ? "col-span-full" : ""}>
+                  <Field label={label} value={entry[key]} onChange={(value) => setEntry(index, { [key]: value })} />
+                </div>
+              ))}
+              {entry.bullets.length > 0 && <Lines label="Bullets, one per line" value={entry.bullets} onChange={(bullets) => setEntry(index, { bullets })} />}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <TextButton onClick={() => onChange(undefined)}>Leave this section out</TextButton>
+    </section>
+  );
+}
+
 /** A list edited as text. Empty lines are kept while typing and dropped when saving. */
-function Lines({ label, value, onChange }: { label: string; value: string[]; onChange: (value: string[]) => void }) {
+function Lines({ label, value, rows, onChange }: { label: string; value: string[]; rows?: number; onChange: (value: string[]) => void }) {
   const id = useId();
   return (
-    <div className="col-span-full">
+    <div className={rows ? "" : "col-span-full"}>
       <label htmlFor={id} className="text-[14px] font-semibold">
         {label}
       </label>
-      <textarea id={id} rows={Math.min(12, Math.max(2, value.length + value.filter((line) => line.length > 90).length))} value={value.join("\n")} onChange={(event) => onChange(event.target.value.split("\n"))} className="mt-1 block w-full rounded-[4px] border border-field bg-paper px-3 py-2.5 text-[16px]" />
+      <textarea id={id} rows={rows ?? Math.min(12, Math.max(2, value.length + value.filter((line) => line.length > 90).length))} value={value.join("\n")} onChange={(event) => onChange(event.target.value.split("\n"))} className="mt-1 block w-full rounded-[4px] border border-field bg-paper px-3 py-2.5 text-[16px]" />
     </div>
   );
 }

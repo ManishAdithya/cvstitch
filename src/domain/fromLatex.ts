@@ -51,7 +51,7 @@ export interface LatexText {
 }
 
 export function latexToText(raw: string): LatexText {
-  const source = uncomment(raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0004]/g, "").replace(/\\begin\{comment\}[\s\S]*?\\end\{comment\}/g, ""));
+  const source = uncomment(raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0007]/g, "").replace(/\\begin\{comment\}[\s\S]*?\\end\{comment\}/g, ""));
   const macros = new Map<string, Macro>();
   const environments = new Map<string, Environment>();
   const missing: string[] = [];
@@ -172,7 +172,7 @@ export function latexToText(raw: string): LatexText {
   /** The current item turns out to hold a heading, not a bullet. */
   const unmark = (anywhere: boolean) => {
     const at = Math.max(out.lastIndexOf("\u0004"), out.lastIndexOf("\u0005"));
-    if (at >= 0 && out[at] === "\u0004" && (anywhere || !out.slice(at + 1).trim())) out = `${out.slice(0, at)}\u0005${out.slice(at + 1)}`;
+    if (at >= 0 && out[at] === "\u0004" && (anywhere || !out.slice(at + 1).replace("\u0007", "").trim())) out = `${out.slice(0, at)}\u0005${out.slice(at + 1)}`;
   };
   const line = (pieces: string[], depth: number, between = "\t") => {
     write("\n");
@@ -311,7 +311,7 @@ export function latexToText(raw: string): LatexText {
         const label = group(src, at, "[", "]");
         const list = lists.at(-1);
         if (list) list.used = true;
-        write(list?.marks === false ? "\n\u0005" : ITEM);
+        write(list?.marks === false ? "\n\u0005" : lists.length > 1 ? `${ITEM}\u0007` : ITEM);
         if (label) {
           const text = plain(label.body, depth);
           i = label.end;
@@ -373,14 +373,18 @@ export function latexToText(raw: string): LatexText {
   let inItem = false;
   let top = true;
   const lines: string[] = [];
+  // Set once an outer list holds text of its own, so the list inside it needs another mark.
+  let outer = false;
   for (const rawLine of out.split("\n")) {
     const marked = rawLine.trimStart().startsWith("\u0004");
-    const text = rawLine.replace(/[\u0004\u0005]/g, "").replace(/ *\t[ \t]*/g, "\t").replace(/ {4,}/g, "   ").trim();
+    const deep = rawLine.includes("\u0007");
+    const text = rawLine.replace(/[\u0004\u0005\u0007]/g, "").replace(/ *\t[ \t]*/g, "\t").replace(/ {4,}/g, "   ").trim();
     if (!text) continue;
     if (inItem && !marked) lines.push("");
     inItem = marked;
-    if (headingOf(text)) top = false;
-    const written = writeLinks(marked ? `• ${text}` : text, marked, top).trim();
+    if (headingOf(text)) top = outer = false;
+    if (marked && !deep) outer = true;
+    const written = writeLinks(marked ? `${deep && outer ? "◦" : "•"} ${text}` : text, marked, top).trim();
     // Separators around removed icons leave nothing worth keeping.
     if (/[\p{L}\p{N}]/u.test(written)) lines.push(written);
   }

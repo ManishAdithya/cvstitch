@@ -36,10 +36,12 @@ const FIELDS: Record<Editable["kind"], FieldSpec[]> = {
     { key: "role", label: "Role" },
     { key: "start", label: "Start", hint: "Such as Mar 2023" },
     { key: "end", label: "End", hint: "Such as Present" },
+    { key: "location", label: "Location", hint: "Shown under the company. Leave empty to hide it." },
   ],
   project: [
     { key: "name", label: "Project name" },
     { key: "tech", label: "Technologies" },
+    { key: "date", label: "Date", hint: "Such as Nov 2025 – Present" },
     { key: "url", label: "Project link", type: "url", hint: "Such as the code on GitHub" },
     { key: "website", label: "Website link", type: "url", hint: "Such as the live site" },
   ],

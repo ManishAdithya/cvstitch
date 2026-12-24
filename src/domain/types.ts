@@ -48,6 +48,8 @@ export interface Experience extends Base {
   role: string;
   start: string;
   end: string;
+  /** Missing in jobs saved before it existed. */
+  location?: string;
   extra?: ExtraField[];
 }
 
@@ -58,6 +60,8 @@ export interface Project extends Base {
   url: string;
   /** A second link, such as the live site. Missing in projects saved before it existed. */
   website?: string;
+  /** When it was made. Missing in projects saved before it existed. */
+  date?: string;
   extra?: ExtraField[];
 }
 

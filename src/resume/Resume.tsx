@@ -78,7 +78,7 @@ function SectionBody({ section, active }: { section: ResumeSection; active?: Id 
     <div>
       {section.entries.map((entry) => (
         <div className="entry" key={entry.id} data-drag="item" data-drag-id={entry.id}>
-          <div className="entry-head" data-block="" data-keep={entry.bullets.length || entry.detail ? "" : undefined}>
+          {(entry.title || entry.aside || entry.links.length > 0) && <div className="entry-head" data-block="" data-keep={entry.bullets.length || entry.detail ? "" : undefined}>
             <h3>
               {entry.title}
               {entry.links.map((link, i) => (
@@ -89,7 +89,7 @@ function SectionBody({ section, active }: { section: ResumeSection; active?: Id 
               ))}
             </h3>
             {entry.aside && <span>{entry.aside}</span>}
-          </div>
+          </div>}
           {entry.detail && <p data-block="">{entry.detail}</p>}
           {entry.bullets.length > 0 && (
             <ul>

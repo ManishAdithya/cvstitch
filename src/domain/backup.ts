@@ -86,6 +86,7 @@ export function parseBackup(json: string): ImportResult {
     for (const field of TEXT_FIELDS[kind]) item[field] = text(entry, field, where);
     // Added later, so older backups do not have it.
     if (kind === "project") item.website = entry.website === undefined ? "" : text(entry, "website", where);
+    for (const [owner, field] of [["project", "date"], ["experience", "location"]] as const) if (kind === owner && entry[field] !== undefined) item[field] = text(entry, field, where);
     if (kind === "own") {
       if (!isOwnKind(entry.section)) return void errors.push(`${where} does not say which section it belongs to.`);
       item.section = entry.section;

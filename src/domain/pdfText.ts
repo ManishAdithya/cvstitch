@@ -1,5 +1,5 @@
 import { writeLinks, markLink } from "./importLinks";
-import { BULLET, headingOf } from "./importText";
+import { BULLET, headingOf, entryMarks } from "./importText";
 
 /** A piece of text on a PDF page. y grows upwards, as it does in the file. */
 export interface PdfPiece {
@@ -41,8 +41,8 @@ interface Row {
   size: number;
 }
 
-/** Icon fonts use private characters. The four kept here are Word's bullet marks. */
-const ICONS = /(?![\uf0b7\uf0a7\uf0d8\uf0fc])[\ue000-\uf8ff]/g;
+/** Icon fonts use private characters, and older LaTeX files control characters. The four kept here are Word's bullet marks. */
+const ICONS = /(?![\uf0b7\uf0a7\uf0d8\uf0fc])[\ue000-\uf8ff\u0080-\u009f]/g;
 
 /** A drawn list mark becomes a written one when there is text right after it. */
 function toMark(dot: PdfDot, pieces: PdfPiece[]): PdfPiece[] {
@@ -184,9 +184,12 @@ function writeRows(rows: Row[], before: string[]): string[] {
     out.push({ text, bullet: marked });
     last = { row, left: first.left, markAt: marked ? first.left : undefined };
   }
-  return out.map(({ text, bullet }) => {
-    if (headingOf(bare(text))) top = false;
-    return writeLinks(text, bullet && !top, top).trimEnd();
+  const lines = out.map(({ text }) => bare(text));
+  // A bullet mark can also stand before the name of a job, a project or a certificate, whose links matter.
+  const names = entryMarks(lines, before);
+  return out.map(({ text, bullet }, i) => {
+    if (headingOf(lines[i]!)) top = false;
+    return writeLinks(text, bullet && !top && !names[i], top).trimEnd();
   });
 }
 
